@@ -906,7 +906,7 @@ const GuestBrowse = () => {
 
           {/* Mobile Hamburger Icon */}
           <div className="lg:hidden flex items-center">
-            <button onClick={() => setIsMobileMenuOpen(true)} className="text-charcoal hover:text-terracotta transition p-2 min-w-[44px] min-h-[44px] flex items-center justify-center">
+            <button aria-label="Open navigation menu" onClick={() => setIsMobileMenuOpen(true)} className="text-charcoal hover:text-terracotta transition p-2 min-w-[44px] min-h-[44px] flex items-center justify-center">
               <Menu className="w-7 h-7" />
             </button>
           </div>
@@ -920,7 +920,7 @@ const GuestBrowse = () => {
             <div className="cursor-pointer" onClick={() => { setIsMobileMenuOpen(false); navigate('/'); }}>
               <img src="/logo.png" alt="X-Space360 Logo" className="h-8 w-auto object-contain" />
             </div>
-            <button onClick={() => setIsMobileMenuOpen(false)} className="text-charcoal hover:text-terracotta transition p-2 min-w-[44px] min-h-[44px] flex items-center justify-center bg-gray-50 rounded-full">
+            <button aria-label="Close navigation menu" onClick={() => setIsMobileMenuOpen(false)} className="text-charcoal hover:text-terracotta transition p-2 min-w-[44px] min-h-[44px] flex items-center justify-center bg-gray-50 rounded-full">
               <X className="w-6 h-6" />
             </button>
           </div>
@@ -1052,6 +1052,7 @@ const GuestBrowse = () => {
                   <div className="w-full text-left">
                     <p className="text-[10px] text-slate-600 font-bold uppercase tracking-wider leading-none">Search</p>
                     <input
+                      aria-label="Search properties, villas and venues"
                       id="browse-search-query"
                       name="search"
                       type="text"
@@ -1153,7 +1154,7 @@ const GuestBrowse = () => {
                       </div>
                       <div className="flex items-center gap-3">
                         <button
-                          type="button"
+                          type="button" aria-label="Remove one adult"
                           onClick={() => setGuestCounts({ ...guestCounts, adults: Math.max(1, guestCounts.adults - 1) })}
                           className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border border-gray-200 flex items-center justify-center hover:border-gray-400 hover:bg-gray-50 active:scale-95 transition text-charcoal font-bold"
                         >
@@ -1161,7 +1162,7 @@ const GuestBrowse = () => {
                         </button>
                         <span className="w-4 text-center text-sm font-bold text-charcoal">{guestCounts.adults}</span>
                         <button
-                          type="button"
+                          type="button" aria-label="Add one adult"
                           onClick={() => setGuestCounts({ ...guestCounts, adults: guestCounts.adults + 1 })}
                           className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border border-gray-200 flex items-center justify-center hover:border-gray-400 hover:bg-gray-50 active:scale-95 transition text-charcoal font-bold"
                         >
@@ -1178,7 +1179,7 @@ const GuestBrowse = () => {
                       </div>
                       <div className="flex items-center gap-3">
                         <button
-                          type="button"
+                          type="button" aria-label="Remove one child"
                           onClick={() => setGuestCounts({ ...guestCounts, children: Math.max(0, guestCounts.children - 1) })}
                           className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border border-gray-200 flex items-center justify-center hover:border-gray-400 hover:bg-gray-50 active:scale-95 transition text-charcoal font-bold"
                         >
@@ -1186,7 +1187,7 @@ const GuestBrowse = () => {
                         </button>
                         <span className="w-4 text-center text-sm font-bold text-charcoal">{guestCounts.children}</span>
                         <button
-                          type="button"
+                          type="button" aria-label="Add one child"
                           onClick={() => setGuestCounts({ ...guestCounts, children: guestCounts.children + 1 })}
                           className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border border-gray-200 flex items-center justify-center hover:border-gray-400 hover:bg-gray-50 active:scale-95 transition text-charcoal font-bold"
                         >
@@ -1509,6 +1510,8 @@ const GuestBrowse = () => {
             ].map((v) => (
                <button
                  key={v.id}
+                 aria-label={v.id === VIEW_MODES.GRID ? 'Grid view' : v.id === VIEW_MODES.SPLIT ? 'Split list and map view' : 'Map view'}
+                 aria-pressed={viewMode === v.id}
                  type="button"
                  onClick={() => setViewMode(v.id)}
                  className={`p-2 rounded-lg transition-all ${

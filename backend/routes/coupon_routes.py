@@ -5,6 +5,8 @@ from models.coupon import Coupon, CouponCreate, CouponType
 from middleware.auth_middleware import get_current_user
 import logging
 import re
+import math
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/coupons", tags=["Coupons"])
@@ -12,6 +14,39 @@ router = APIRouter(prefix="/coupons", tags=["Coupons"])
 async def get_db():
     from server import db_instance
     return db_instance
+
+def _validate_coupon(data):
+    if not data.code.strip():
+        raise HTTPException(status_code=400, detail="Coupon code is required")
+    if not math.isfinite(data.discount_value) or data.discount_value <= 0:
+        raise HTTPException(status_code=400, detail="Discount value must be greater than zero")
+    if data.discount_type == "percentage" and data.discount_value > 100:
+        raise HTTPException(status_code=400, detail="Percentage cannot exceed 100")
+    if data.discount_type == "target_taxable" and data.coupon_type != "subscription":
+        raise HTTPException(status_code=400, detail="Final taxable amount coupons are only supported for subscriptions")
+
+@router.put("/admin/{coupon_id}", response_model=dict)
+async def update_coupon(coupon_id: str, coupon_data: CouponCreate,
+                        current_user: dict = Depends(get_current_user),
+                        db: AsyncIOMotorDatabase = Depends(get_db)):
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Only admins can edit coupons")
+    _validate_coupon(coupon_data)
+    coupon = await db.coupons.find_one({"coupon_id": coupon_id})
+    if not coupon or coupon.get("is_archived"):
+        raise HTTPException(status_code=404, detail="Active coupon record not found")
+    code = coupon_data.code.strip().upper()
+    duplicate = await db.coupons.find_one({"code": code, "coupon_id": {"$ne": coupon_id}})
+    if duplicate:
+        raise HTTPException(status_code=400, detail="Coupon code already exists")
+    values = coupon_data.model_dump()
+    values.update(code=code, updated_at=datetime.now(timezone.utc), updated_by=current_user.get("user_id"))
+    result = await db.coupons.update_one(
+        {"coupon_id": coupon_id, "is_archived": {"$ne": True}}, {"$set": values})
+    if not result.matched_count:
+        raise HTTPException(status_code=409, detail="Coupon changed; refresh and try again")
+    return {"message": "Coupon updated; existing booking prices remain saved"}
+
 
 def _normalize(value: Optional[str]) -> Optional[str]:
     if value is None:
@@ -137,6 +172,7 @@ async def create_coupon(
                 detail="Only admins can create coupons"
             )
             
+        _validate_coupon(coupon_data)
         code = coupon_data.code.strip().upper()
         if coupon_data.discount_type == "target_taxable" and coupon_data.coupon_type != "subscription":
             raise HTTPException(
@@ -356,6 +392,8 @@ async def toggle_coupon_status(
                 detail="Coupon not found"
             )
             
+        if coupon.get("is_archived"):
+            raise HTTPException(status_code=400, detail="Deleted coupons cannot be activated")
         new_status = not coupon.get("is_active", True)
         await db.coupons.update_one(
             {"coupon_id": coupon_id},
@@ -388,8 +426,10 @@ async def delete_coupon(
                 detail="Only admins can delete coupons"
             )
 
-        result = await db.coupons.delete_one({"coupon_id": coupon_id})
-        if result.deleted_count == 0:
+        result = await db.coupons.update_one({"coupon_id": coupon_id}, {"$set": {
+            "is_active": False, "is_archived": True,
+            "archived_at": datetime.now(timezone.utc), "archived_by": current_user.get("user_id")}})
+        if result.matched_count == 0:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Coupon not found"

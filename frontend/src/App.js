@@ -7,6 +7,8 @@ import ChatbotWidget from "./components/ChatbotWidget";
 import { LEGACY_SEO_REDIRECTS, SEO_BROWSE_PATHS } from "./lib/seoRoutes";
 
 // Pages (Code-splitted with dynamic lazy imports)
+const CampaignTerms = lazy(() => import("./pages/CampaignTerms"));
+const CampaignProperties = lazy(() => import("./pages/CampaignProperties"));
 const LandingPage = lazy(() => import("./pages/LandingPage"));
 const AuthPage = lazy(() => import("./pages/AuthPage"));
 const PasswordRecoveryPage = lazy(() => import("./pages/PasswordRecoveryPage"));
@@ -266,6 +268,8 @@ function AppRoutes() {
       <Routes location={backgroundLocation || location}>
         {/* Public Routes */}
         <Route path="/" element={<LandingPage />} />
+        <Route path="/offers/:campaignId" element={<CampaignProperties />} />
+        <Route path="/offers/:campaignId/terms" element={<CampaignTerms />} />
         <Route path="/login" element={<AuthPage />} />
         <Route path="/register" element={<AuthPage />} />
         <Route path="/register/host" element={<AuthPage defaultRole="host" />} />
@@ -318,6 +322,9 @@ function AppRoutes() {
         {/* Role-based Dashboard Redirect */}
         <Route path="/dashboard" element={<RoleBasedRedirect />} />
 
+        <Route path="/admin/assisted-booking/confirmation" element={
+          <ProtectedRoute allowedRoles={["admin"]}><BookingConfirmation /></ProtectedRoute>
+        } />
         {/* Guest Routes */}
         <Route path="/guest/browse" element={<GuestBrowse />} />
         <Route
@@ -510,7 +517,7 @@ function AppRoutes() {
 
       {/* Render AuthPage as a modal overlay on top of the background route */}
       {isAuthRoute && (
-        <div className="fixed inset-0 z-[9999] bg-black/40 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[9999] bg-black/40 backdrop-blur-md flex items-end justify-center p-0 md:items-center md:p-4">
           <AuthPage isAdminLogin={location.pathname.startsWith("/admin") || location.pathname.startsWith("/md")} isMdLogin={location.pathname.startsWith("/md")} />
         </div>
       )}
@@ -520,9 +527,9 @@ function AppRoutes() {
 
 function App() {
   const location = useLocation();
-  // Host/admin workspaces have their own contextual support control. Keeping
-  // the public WhatsApp + chatbot launcher there covers form actions on small screens.
-  const isWorkspaceRoute = /^\/(host|admin|md)(?:\/|$)/.test(location.pathname);
+  // Keep the public floating launchers on the landing page only. Other pages,
+  // especially property details, have their own fixed booking actions.
+  const isLandingPage = location.pathname === "/";
 
   return (
     <div className="App">
@@ -531,7 +538,7 @@ function App() {
         <Suspense fallback={<ScreenLoading />}>
           <AppRoutes />
         </Suspense>
-        {!isWorkspaceRoute && <ChatbotWidget />}
+        {isLandingPage && <ChatbotWidget />}
       </AuthProvider>
     </div>
   );

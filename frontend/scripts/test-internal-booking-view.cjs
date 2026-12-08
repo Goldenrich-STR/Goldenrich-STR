@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm');
+const babel=require('@babel/core'),generate=require('@babel/generator').default;
+const source=fs.readFileSync(path.resolve(__dirname,'../src/pages/AdminAccount.js'),'utf8');
+const ast=babel.parseSync(source,{babelrc:false,configFile:false,presets:[require.resolve('@babel/preset-react')]});
+const names=new Set(['configuredChargeAmount','getStayUnits','firstPositive','getBookingBreakdown']);const parts=[];
+babel.traverse(ast,{VariableDeclarator(p){if(names.has(p.node.id.name))parts.push('const '+generate(p.node).code+';');}});assert.equal(parts.length,4);
+const context={paymentConfig:{charges:{platform_fee:{enabled:true,value:10,charge_type:'percentage'},payment_gateway_charge:{enabled:true,value:2.36,charge_type:'percentage'}}}};
+vm.createContext(context);vm.runInContext(parts.join('\n')+'\nthis.calculate=getBookingBreakdown;',context);
+const ordinary={amount:1416000,booking:{base_amount:15000},booking_invoice_breakdown:{base_amount:15000,total_amount:14160,gst_amount:2160,cgst:1080,sgst:1080,extra_charges:{platform_fee:0,gateway_charge:0},extra_charges_total:0}};
+const normal=context.calculate(ordinary);assert.equal(normal.extraCharges.platform_fee,1500);assert.equal(normal.extraCharges.payment_gateway_charge,354);
+const marked=JSON.parse(JSON.stringify(ordinary));marked.booking.finance_display_policy={group_receipts:true,suppress_customer_fees:true};
+const internal=context.calculate(marked);assert.equal(internal.extraTotal,0);assert.equal(internal.extraCharges.platform_fee,0);assert.equal(internal.extraCharges.payment_gateway_charge,0);assert.equal(internal.total,14160);assert.equal(internal.cgst+internal.sgst,2160);
+assert.equal(context.calculate(ordinary).extraCharges.payment_gateway_charge,354);
+console.log('Booking-only display passed: marked fees zero, normal booking behavior unchanged, GST/total unchanged.');

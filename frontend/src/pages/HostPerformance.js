@@ -1,3 +1,4 @@
+import { hostPayoutSummary } from '../utils/hostPayoutSummary';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -76,12 +77,8 @@ const HostPerformance = () => {
     const liveProps = properties.filter(p => p.status === 'live').length;
     
     // Earnings
-    const totalEarningsPaise = payouts
-      .filter(p => p.status === 'paid')
-      .reduce((sum, p) => sum + (p.net_amount || 0), 0);
-    const upcomingPayoutsPaise = payouts
-      .filter(p => ['eligible', 'processing', 'needs_destination'].includes(p.status))
-      .reduce((sum, p) => sum + (p.net_amount || 0), 0);
+    const totalEarningsPaise = hostPayoutSummary(payouts).paidNet;
+    const upcomingPayoutsPaise = hostPayoutSummary(payouts).upcomingNet;
 
     // Bookings
     const confirmedAndCompleted = bookings.filter(b => 
@@ -219,13 +216,15 @@ const HostPerformance = () => {
   const formattedEarnings = new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(metrics.totalEarnings);
 
   const formattedUpcoming = new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(metrics.upcomingPayouts);
 
   const propertyReviewGroups = useMemo(() => {
@@ -312,7 +311,7 @@ const HostPerformance = () => {
             {/* Metric Cards Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
               {[
-                { label: 'Monthly Earnings', value: formattedEarnings, sub: 'Lifetime net payouts', icon: IndianRupee, color: 'text-blue-600 bg-blue-50' },
+                { label: 'Paid Earnings', value: formattedEarnings, sub: 'Lifetime net payouts', icon: IndianRupee, color: 'text-blue-600 bg-blue-50' },
                 { label: 'Upcoming Payouts', value: formattedUpcoming, sub: 'Awaiting eligibility cycle', icon: Calendar, color: 'text-blue-600 bg-blue-50' },
                 { label: 'Occupancy Rate', value: `${metrics.occupancyRate}%`, sub: 'Last 30 days average', icon: Percent, color: 'text-slate-700 bg-slate-100' },
                 { label: 'Cancellation Rate', value: `${metrics.cancellationRate}%`, sub: 'Ratio of cancelled stays', icon: XCircle, color: 'text-red-600 bg-red-50' },

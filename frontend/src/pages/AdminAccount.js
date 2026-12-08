@@ -13,6 +13,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { accountAPI, bookingAPI, pricingAPI } from '../services/api';
 import CouponManagement from '../components/admin/CouponManagement';
+import ScheduledDiscounts from '../components/admin/ScheduledDiscounts';
 import { BookingManagement, SubscriptionManagement } from './AdminDashboard';
 import { requestConfirm, showNotice } from './admin/shared';
 import { buildCustomerBookingInvoiceHtml } from '../utils/bookingInvoice';
@@ -1057,6 +1058,8 @@ export const PricingEngineTab = () => {
           {/* Right side property table and action triggers */}
           <div className="space-y-6">
             
+            <ScheduledDiscounts properties={properties} selectedPropertyIds={selectedProps} targetTypes={targetTypes} onSaved={loadData} />
+
             {/* Global Actions */}
             <div className="dashboard-card border border-gray-100 shadow-sm rounded-2xl bg-white p-5 flex flex-wrap gap-4 items-center justify-between">
               <div>
@@ -1571,6 +1574,7 @@ const TransactionsTab = ({ hideFilters = false, limit = 10 }) => {
       const [res, paymentConfigRes] = await Promise.all([
         accountAPI.listTransactions({
           ...params,
+          internal_booking_summary: true,
           limit: LIMIT,
           skip: (page - 1) * LIMIT,
         }),
@@ -1753,7 +1757,12 @@ const TransactionsTab = ({ hideFilters = false, limit = 10 }) => {
       cleaning_fee: firstPositive(cleaningFee, configuredChargeAmount('cleaning_fee', baseAmount, units)),
       extra_guest_fee: firstPositive(extraGuestFee, configuredChargeAmount('extra_guest_fee', baseAmount, units)),
     };
-    const extraTotal = rawExtraTotal || Object.values(extraCharges).reduce((sum, value) => sum + Number(value || 0), 0);
+    // Opt-in exception for a reconciled internal booking only. Normal bookings
+    // retain their existing fee/configuration behavior.
+    const policy = txn.booking?.finance_display_policy;
+    const waivedInternalFees = policy?.group_receipts === true && policy?.suppress_customer_fees === true;
+    if (waivedInternalFees) Object.keys(extraCharges).forEach(key => { extraCharges[key] = 0; });
+    const extraTotal = waivedInternalFees ? 0 : (rawExtraTotal || Object.values(extraCharges).reduce((sum, value) => sum + Number(value || 0), 0));
     const gstAmount = Number(breakdown.gst_amount ?? (Number(breakdown.igst || 0) + Number(breakdown.cgst || 0) + Number(breakdown.sgst || 0)));
     return {
       baseAmount,
@@ -2050,7 +2059,7 @@ const TransactionsTab = ({ hideFilters = false, limit = 10 }) => {
                         <td className="py-4 px-4 whitespace-nowrap">
                           <span className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wide bg-blue-50 text-blue-700">{t.booking?.booking_status || 'NA'}</span>
                         </td>
-                        <td className="py-4 px-4 whitespace-nowrap">{paymentMethod}</td>
+                        <td className="py-4 px-4 whitespace-nowrap">{paymentMethod}{t.internal_collection_summary && <span className="block text-[10px] text-slate-500" title={(t.receipt_components || []).map(r => `${r.transaction_id}: Rs. ${(r.amount_paise / 100).toFixed(2)} (${r.razorpay_payment_id || r.payment_method || "manual"})`).join("; ")}>Combined collection ? {t.receipt_count} receipts</span>}</td>
                         <td className="py-4 px-4 whitespace-nowrap font-mono text-[11px]">{confirmation}</td>
                         <td className="py-4 px-4 whitespace-nowrap">
                           <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide ${
@@ -4359,7 +4368,8 @@ const InvoiceModal = ({ transaction, onClose }) => {
     const bookingBaseAmount = Number(invoiceBreakdown.base_amount ?? invoiceBreakdown.gross ?? invoiceBreakdown.plan_fee ?? baseAmount);
     const bookingTaxableAmount = Number(invoiceBreakdown.taxable_amount ?? Math.max(0, amountINR - Number(invoiceBreakdown.gst_amount || 0)));
     const derivedExtraTotal = Math.max(0, bookingTaxableAmount - bookingBaseAmount + discountAmount);
-    const bookingExtraTotal = Math.max(Number(invoiceBreakdown.extra_charges_total || 0), derivedExtraTotal);
+    // A saved zero is authoritative; do not invent extra charges to balance a legacy display.
+    const bookingExtraTotal = Number(invoiceBreakdown.extra_charges_total ?? invoiceBreakdown.total_extra_charges ?? bookingObj.extra_charges_total ?? bookingObj.total_extra_charges ?? derivedExtraTotal);
     const bookingExtraCharges = {
       ...(bookingObj.extra_charges || {}),
       ...(invoiceBreakdown.extra_charges || {}),

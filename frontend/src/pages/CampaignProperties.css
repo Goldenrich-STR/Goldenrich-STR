@@ -1,0 +1,43 @@
+/* Scoped to the offer tag; campaign data and the rest of the page are unchanged. */
+.campaign-hanging-offer {
+  position: relative;
+  width: 100%;
+  max-width: 250px;
+  margin: 30px auto 8px;
+  background: linear-gradient(145deg, #fff5f7, #fbe4eb);
+  border-color: #ebcbd5;
+  box-shadow: 0 8px 22px rgb(128 76 92 / 9%);
+  transform-origin: 50% -28px;
+  animation: campaign-offer-sway 5s ease-in-out infinite;
+}
+.campaign-hanging-offer::before,
+.campaign-hanging-offer::after {
+  content: '';
+  position: absolute;
+  top: -28px;
+  width: 2px;
+  height: 28px;
+  border-radius: 2px;
+  background: #ba8f98;
+  pointer-events: none;
+}
+.campaign-hanging-offer::before { left: 27%; }
+.campaign-hanging-offer::after { right: 27%; }
+@keyframes campaign-offer-sway {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .campaign-hanging-offer { animation: none; transform: none; }
+}
+
+/* Typography is limited to this offer collection page. Fonts are already loaded by the app. */
+.campaign-properties-page,
+.campaign-properties-page * {
+  font-family: Inter, 'Plus Jakarta Sans', system-ui, -apple-system,
+    BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+.campaign-properties-page h1,
+.campaign-properties-page #offer-properties-title {
+  font-family: 'Playfair Display', serif;
+}

@@ -228,7 +228,7 @@ async def get_pricing_properties(
         "property_type": 1,
         "category": 1,
         "updated_at": 1
-    }).to_list(length=200)
+    }).to_list(length=None)
     
     results = []
     for p in properties:

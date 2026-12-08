@@ -334,6 +334,7 @@ const MarketingCms = () => {
   const [selectedId, setSelectedId] = useState('');
   const [editorText, setEditorText] = useState('');
   const [saving, setSaving] = useState(false);
+  const [editingCouponId, setEditingCouponId] = useState(null);
   const [couponForm, setCouponForm] = useState(defaultCouponForm);
   const [showFilters, setShowFilters] = useState(false);
   const [showAddContent, setShowAddContent] = useState(false);
@@ -446,19 +447,41 @@ const MarketingCms = () => {
       return;
     }
     const value = Number(couponForm.discount_value);
-    if (!Number.isFinite(value) || value <= 0) {
-      await showNotice({ title: 'Validation Error', description: 'Discount value must be greater than 0.', eyebrow: 'Validation Error' });
+    if (!Number.isFinite(value) || value <= 0 || (couponForm.discount_type === 'percentage' && value > 100)) {
+      await showNotice({ title: 'Validation Error', description: 'Enter a positive value; percentages cannot exceed 100.', eyebrow: 'Validation Error' });
       return;
     }
     setSaving(true);
     try {
       const payload = Object.fromEntries(Object.entries({ ...couponForm, discount_value: value }).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value]).filter(([, value]) => value !== ''));
-      await couponAPI.createCoupon(payload);
+      for (const key of Object.keys(defaultCouponForm)) {
+        if (!(key in payload)) payload[key] = null;
+      }
+      if (editingCouponId) await couponAPI.updateCoupon(editingCouponId, payload);
+      else await couponAPI.createCoupon(payload);
+      setEditingCouponId(null);
       setCouponForm(defaultCouponForm);
       await load();
+    } catch (error) {
+      await showNotice({ title: 'Coupon save failed', description: error.response?.data?.detail || 'Unable to save coupon.' });
     } finally {
       setSaving(false);
     }
+  };
+  const editCoupon = (coupon) => {
+    setCouponForm(Object.fromEntries(Object.keys(defaultCouponForm).map(key => [key, coupon[key] ?? defaultCouponForm[key]])));
+    setEditingCouponId(coupon.coupon_id);
+  };
+  const deleteCoupon = async (coupon) => {
+    if (!await requestConfirm({ title: 'Delete Coupon', description: `Delete ${coupon.code} from future use? Existing booking and payment history will be retained.`, confirmLabel: 'Delete Coupon' })) return;
+    setSaving(true);
+    try {
+      await couponAPI.deleteCoupon(coupon.coupon_id);
+      if (editingCouponId === coupon.coupon_id) { setEditingCouponId(null); setCouponForm(defaultCouponForm); }
+      await load();
+    } catch (error) {
+      await showNotice({ title: 'Delete failed', description: error.response?.data?.detail || 'Unable to delete coupon.' });
+    } finally { setSaving(false); }
   };
   const toggleCoupon = async (coupon) => {
     const confirmed = await requestConfirm({
@@ -620,7 +643,7 @@ const MarketingCms = () => {
             <MarketingMetricCard icon={Percent} iconTone="bg-[#eff6ff] text-[#2563eb]" label="Active Coupons" value={metrics.activeCoupons} trend="↑ 33.3%" helper="vs last month" />
             <MarketingMetricCard icon={Megaphone} iconTone="bg-[#f6edff] text-[#8b5cf6]" label="Marketing Sections" value={metrics.inactiveContent} helper="No change" />
           </div>
-          {active === 'overview' ? <Overview content={filteredContent} allContent={state.content} coupons={state.coupons} search={search} setSearch={setSearch} filters={contentFilters} setFilters={setContentFilters} showFilters={showFilters} setShowFilters={setShowFilters} onResetFilters={resetContentFilters} onAddContent={() => setShowAddContent(true)} onView={handleViewContent} onToggleContent={handleToggleContentFromTable} openActionId={openActionId} setOpenActionId={setOpenActionId} onQuickAction={handleQuickAction} /> : active === 'landing' ? <LandingEditor content={landingContent} selected={selectedLanding} selectedId={selectedId} setSelectedId={setSelectedId} editorText={editorText} setEditorText={setEditorText} saving={saving} onSave={saveLandingSection} onToggle={toggleLandingSection} onCopy={copyEditorText} onPaste={pasteEditorText} /> : active === 'offers' ? <OffersManager coupons={state.coupons} form={couponForm} setForm={setCouponForm} saving={saving} onCreate={createCoupon} onToggle={toggleCoupon} /> : active === 'blogSeoLegal' ? <EditorialManager content={editorialContent} selected={selectedLanding} selectedId={selectedId} setSelectedId={setSelectedId} editorText={editorText} setEditorText={setEditorText} saving={saving} onSave={saveLandingSection} onToggle={toggleLandingSection} onCopy={copyEditorText} onPaste={pasteEditorText} /> : active === 'integrations' ? <PublishingAudit content={state.content} coupons={state.coupons} audits={state.audits} publicStatus={state.publicStatus} /> : <ContentInventory content={filteredContent} search={search} setSearch={setSearch} filters={contentFilters} setFilters={setContentFilters} showFilters={showFilters} setShowFilters={setShowFilters} onResetFilters={resetContentFilters} onAddContent={() => setShowAddContent(true)} onView={handleViewContent} onToggleContent={handleToggleContentFromTable} openActionId={openActionId} setOpenActionId={setOpenActionId} />}
+          {active === 'overview' ? <Overview content={filteredContent} allContent={state.content} coupons={state.coupons} search={search} setSearch={setSearch} filters={contentFilters} setFilters={setContentFilters} showFilters={showFilters} setShowFilters={setShowFilters} onResetFilters={resetContentFilters} onAddContent={() => setShowAddContent(true)} onView={handleViewContent} onToggleContent={handleToggleContentFromTable} openActionId={openActionId} setOpenActionId={setOpenActionId} onQuickAction={handleQuickAction} /> : active === 'landing' ? <LandingEditor content={landingContent} selected={selectedLanding} selectedId={selectedId} setSelectedId={setSelectedId} editorText={editorText} setEditorText={setEditorText} saving={saving} onSave={saveLandingSection} onToggle={toggleLandingSection} onCopy={copyEditorText} onPaste={pasteEditorText} /> : active === 'offers' ? <OffersManager coupons={state.coupons} form={couponForm} setForm={setCouponForm} saving={saving} onCreate={createCoupon} onToggle={toggleCoupon} onEdit={editCoupon} onDelete={deleteCoupon} editing={Boolean(editingCouponId)} onCancel={() => { setEditingCouponId(null); setCouponForm(defaultCouponForm); }} /> : active === 'blogSeoLegal' ? <EditorialManager content={editorialContent} selected={selectedLanding} selectedId={selectedId} setSelectedId={setSelectedId} editorText={editorText} setEditorText={setEditorText} saving={saving} onSave={saveLandingSection} onToggle={toggleLandingSection} onCopy={copyEditorText} onPaste={pasteEditorText} /> : active === 'integrations' ? <PublishingAudit content={state.content} coupons={state.coupons} audits={state.audits} publicStatus={state.publicStatus} /> : <ContentInventory content={filteredContent} search={search} setSearch={setSearch} filters={contentFilters} setFilters={setContentFilters} showFilters={showFilters} setShowFilters={setShowFilters} onResetFilters={resetContentFilters} onAddContent={() => setShowAddContent(true)} onView={handleViewContent} onToggleContent={handleToggleContentFromTable} openActionId={openActionId} setOpenActionId={setOpenActionId} />}
         </div>
       )}
       {showAddContent ? (
@@ -637,7 +660,7 @@ const MarketingCms = () => {
 };
 
 const Overview = ({ content, allContent, coupons, search, setSearch, filters, setFilters, showFilters, setShowFilters, onResetFilters, onAddContent, onView, onToggleContent, openActionId, setOpenActionId, onQuickAction }) => (
-  <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+  <div className="admin-review-layout grid gap-4">
     <ContentInventory content={content} compact search={search} setSearch={setSearch} filters={filters} setFilters={setFilters} showFilters={showFilters} setShowFilters={setShowFilters} onResetFilters={onResetFilters} onAddContent={onAddContent} onView={onView} onToggleContent={onToggleContent} openActionId={openActionId} setOpenActionId={setOpenActionId} />
     <div className="space-y-4">
       <OverviewRailCard title="Phase 6 Steps" actionLabel="View All →" onAction={() => onQuickAction('viewAllContent')}>
@@ -796,7 +819,7 @@ const LandingEditor = ({ content, selected, selectedId, setSelectedId, editorTex
   );
 };
 
-const OffersManager = ({ coupons, form, setForm, saving, onCreate, onToggle }) => {
+const OffersManager = ({ coupons, form, setForm, saving, onCreate, onToggle, onEdit, onDelete, editing, onCancel }) => {
   const bookingCoupons = coupons.filter((coupon) => coupon.coupon_type === 'booking');
   const subscriptionCoupons = coupons.filter((coupon) => coupon.coupon_type === 'subscription');
   const updateField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
@@ -814,7 +837,7 @@ const OffersManager = ({ coupons, form, setForm, saving, onCreate, onToggle }) =
     <div className="grid gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
       <div className="space-y-4">
         <Panel className="p-4">
-          <h2 className="font-black">Create Offer</h2>
+          <h2 className="font-black">{editing ? 'Edit Coupon' : 'Create Offer'}</h2>
           <div className="mt-4 space-y-3">
             <input value={form.code} onChange={(event) => updateField('code', event.target.value.toUpperCase())} className="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none" placeholder="Coupon code" />
             <div className="grid grid-cols-2 gap-2">
@@ -863,7 +886,8 @@ const OffersManager = ({ coupons, form, setForm, saving, onCreate, onToggle }) =
                 <input value={form.sqft_range} onChange={(event) => updateField('sqft_range', event.target.value)} className="h-10 rounded-lg border border-slate-200 px-3 text-sm outline-none" placeholder="Sqft range" />
               </div>
             )}
-            <button disabled={saving} onClick={onCreate} className="w-full rounded-lg bg-charcoal px-3 py-2 text-sm font-bold text-white disabled:opacity-60">{saving ? 'Saving...' : 'Create Coupon'}</button>
+            <button disabled={saving} onClick={onCreate} className="w-full rounded-lg bg-charcoal px-3 py-2 text-sm font-bold text-white disabled:opacity-60">{saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Coupon'}</button>
+            {editing && <button disabled={saving} onClick={onCancel} className="text-sm font-bold">Cancel editing</button>}
           </div>
         </Panel>
         <Panel className="p-4">
@@ -885,14 +909,14 @@ const OffersManager = ({ coupons, form, setForm, saving, onCreate, onToggle }) =
           <table className="w-full min-w-[980px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{['Code', 'Type', 'Discount', 'Targeting', 'Status', 'Action'].map((h) => <th key={h} className="px-4 py-3">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100">
-              {coupons.map((coupon) => (
+              {coupons.filter(coupon => !coupon.is_archived).map((coupon) => (
                 <tr key={coupon.coupon_id || coupon.code}>
                   <td className="px-4 py-3"><p className="font-black">{coupon.code}</p><p className="font-mono text-xs text-slate-500">{coupon.coupon_id}</p></td>
                   <td className="px-4 py-3 capitalize">{coupon.coupon_type || '-'}</td>
                   <td className="px-4 py-3">{formatDiscount(coupon)}</td>
                   <td className="px-4 py-3 text-xs text-slate-600">{[coupon.property_id, coupon.plan_type, coupon.property_category, coupon.property_type, coupon.bhk_type, coupon.sqft_range].filter(Boolean).join(' · ') || 'Global'}</td>
                   <td className="px-4 py-3"><StatusBadge value={coupon.is_active === false ? 'inactive' : 'active'} /></td>
-                  <td className="px-4 py-3"><button disabled={saving} onClick={() => onToggle(coupon)} className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-60">{coupon.is_active === false ? 'Activate' : 'Deactivate'}</button></td>
+                  <td className="px-4 py-3"><button disabled={saving} onClick={() => onToggle(coupon)} className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-60">{coupon.is_active === false ? 'Activate' : 'Deactivate'}</button> <button disabled={saving} onClick={() => onEdit(coupon)} className="px-2 py-1.5 text-xs font-bold text-blue-700">Edit</button> <button disabled={saving} onClick={() => onDelete(coupon)} className="px-2 py-1.5 text-xs font-bold text-red-700">Delete</button></td>
                 </tr>
               ))}
             </tbody>

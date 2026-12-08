@@ -153,6 +153,8 @@ async def update_rule(rule_id: str, payload: PriceRuleUpdate, current_user: dict
     if not current:
         raise HTTPException(status_code=404, detail="Pricing rule not found")
     await ensure_property_access(db, current_user, current["property_id"])
+    if current.get("campaign_id"):
+        raise HTTPException(status_code=409, detail="Edit this rule through its scheduled discount campaign.")
     changes = payload.model_dump(exclude_none=True, mode="json")
     candidate = {**current, **changes, "updated_at": datetime.now(timezone.utc).isoformat()}
     overlaps = overlapping_date_rules(candidate, await property_rules(db, current["property_id"], True), rule_id)
@@ -176,6 +178,8 @@ async def delete_rule(rule_id: str, current_user: dict = Depends(get_current_use
     if not current:
         raise HTTPException(status_code=404, detail="Pricing rule not found")
     await ensure_property_access(db, current_user, current["property_id"])
+    if current.get("campaign_id"):
+        raise HTTPException(status_code=409, detail="Edit this rule through its scheduled discount campaign.")
     await db.property_price_rules.delete_one({"rule_id": rule_id})
     prop = await db.properties.find_one({"property_id": current["property_id"]}, {"_id": 0})
     await add_history(db, current_user, current["property_id"], (prop or {}).get("title"), f'{current["rule_name"]} pricing deleted')

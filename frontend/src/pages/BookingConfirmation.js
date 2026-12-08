@@ -1,8 +1,10 @@
+import { REFUND_POLICY_SUMMARY } from '../utils/refundPolicyContent';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { bookingAPI, propertyAPI, couponAPI, loadRazorpaySdk } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { downloadCustomerBookingInvoice, getCustomerBookingAmounts } from '../utils/bookingInvoice';
+import BookedUnitPricing from '../components/BookedUnitPricing';
 import {
   CheckCircle2,
   Building2,
@@ -20,6 +22,7 @@ const BookingConfirmation = () => {
   const bookingId = params.get('booking_id');
 
   const [booking, setBooking] = useState(null);
+  const customer = booking?.guest_contact || (user?.role === 'admin' ? {} : user) || {};
   const [property, setProperty] = useState(null);
   const [paymentConfig, setPaymentConfig] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -120,9 +123,9 @@ const BookingConfirmation = () => {
       description: property?.title || `Booking ${booking.booking_id}`,
       order_id: booking.razorpay_order_id,
       prefill: {
-        name: user?.full_name || '',
-        email: user?.email || '',
-        contact: user?.phone || '',
+        name: customer.full_name || '',
+        email: customer.email || '',
+        contact: customer.phone || '',
       },
       config: {
         display: {
@@ -224,9 +227,9 @@ const BookingConfirmation = () => {
       name: 'X-Space360',
       description: property?.title || `Booking ${booking.booking_id}`,
       prefill: {
-        name: user?.full_name || '',
-        email: user?.email || '',
-        contact: user?.phone || '',
+        name: customer.full_name || '',
+        email: customer.email || '',
+        contact: customer.phone || '',
       },
       theme: { color: '#006437' },
       handler: async () => {
@@ -328,7 +331,16 @@ const BookingConfirmation = () => {
                <span className="text-sm font-bold tracking-tight text-charcoal">{property.title}</span>
             </div>
           )}
+          {(booking.unit_name || booking.unit_id) && (
+            <p className="mt-3 text-sm font-semibold text-charcoal">Booked unit: {booking.unit_name || booking.unit_id}</p>
+          )}
         </div>
+
+        {user?.role === 'admin' && booking?.guest_contact && <div className="mb-5 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm">
+          <p className="font-bold">Booking for {customer.full_name}</p>
+          <p className="mt-1 break-words">{customer.email} · {customer.phone}</p>
+          <p className="mt-1 text-xs">Booking confirmation follows the normal notification process for this customer.</p>
+        </div>}
 
         {!isConfirmed && !isExpired && lockExpiresAt && (
           <div className="bg-white rounded-2xl p-6 border-l-4 border-terracotta shadow-premium mb-8 animate-fade-in" data-testid="soft-lock-card">
@@ -414,6 +426,7 @@ const BookingConfirmation = () => {
           </div>
           
           <div className="bg-stone/50 rounded-2xl p-6 space-y-4">
+            <BookedUnitPricing booking={booking} category={property?.category || booking.property?.category} />
             <div className="flex justify-between items-center">
               <span className="text-xs font-bold text-charcoal-muted uppercase tracking-widest">Booking Amount</span>
               <span className="text-sm font-bold tracking-tight text-charcoal">Rs. {Math.round(taxableBookingAmount).toLocaleString('en-IN')}</span>
@@ -454,7 +467,7 @@ const BookingConfirmation = () => {
             </div>
             {isConfirmed && (
               <button
-                onClick={() => downloadCustomerBookingInvoice(booking, property || booking.property || {}, user || {})}
+                onClick={() => downloadCustomerBookingInvoice(booking, property || booking.property || {}, customer)}
                 className="w-full px-5 py-3 rounded-xl border border-terracotta/30 bg-white text-terracotta hover:bg-terracotta hover:text-white text-xs font-bold uppercase tracking-widest transition-all"
                 data-testid="download-booking-invoice-btn"
               >
@@ -544,6 +557,11 @@ const BookingConfirmation = () => {
           </div>
         )}
 
+        <details open className="mb-6 rounded-2xl border border-slate-200 bg-white p-4" data-testid="booking-refund-policy">
+          <summary className="cursor-pointer font-bold">Cancellation and refund policy</summary>
+          <p className="mt-3 whitespace-pre-line text-sm">{REFUND_POLICY_SUMMARY}</p>
+          <a href="/refund-policy" target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm underline">Read the full policy</a>
+        </details>
         {/* Payment Action Section */}
         {!isConfirmed && !isExpired && (
           <div className="bg-charcoal rounded-3xl p-8 shadow-elevated mb-8 animate-slide-up" style={{ animationDelay: '400ms' }} data-testid="payment-section">
@@ -635,11 +653,11 @@ const BookingConfirmation = () => {
           </button>
           {isConfirmed && (
             <button
-              onClick={() => navigate('/guest/bookings')}
+              onClick={() => navigate(user?.role === 'admin' ? '/admin/bookings' : '/guest/bookings')}
               className="flex-1 px-6 py-4 rounded-2xl bg-charcoal text-white text-sm font-bold tracking-tight uppercase tracking-widest hover:bg-terracotta transition-all shadow-premium text-center"
               data-testid="view-bookings-btn"
             >
-              My Bookings
+              {user?.role === 'admin' ? 'Booking Operations' : 'My Bookings'}
             </button>
           )}
         </div>

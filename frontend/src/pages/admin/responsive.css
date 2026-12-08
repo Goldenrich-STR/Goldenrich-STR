@@ -1,0 +1,43 @@
+/* Scoped to the existing admin shell. Tables retain their own horizontal scroll. */
+.admin-workspace { min-width: 0; }
+#admin-main-content { min-width: 0; container: admin-content / inline-size; }
+#admin-main-content :where(.grid, .flex) > :where(div, section, article),
+.admin-workspace header > * { min-width: 0; }
+.admin-header-search { width: min(340px, 100%); margin-right: 12px; }
+.admin-page-header > button, .admin-page-header > a { flex-shrink: 0; white-space: nowrap; align-self: flex-start; }
+.admin-panel { max-width: 100%; }
+.admin-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.admin-filter-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.admin-kpi-button > div { flex-wrap: wrap; }
+.admin-kpi-button > div > div:first-child { flex: 1 1 130px; }
+.admin-kpi-value { font-size: clamp(22px, 2vw, 30px); white-space: nowrap; }
+.admin-host-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
+.admin-review-layout { grid-template-columns: minmax(0, 1fr); align-items: start; }
+.admin-review-layout > .hidden { display: none; }
+#admin-main-content input, #admin-main-content select, #admin-main-content textarea { max-width: 100%; }
+#admin-main-content .overflow-x-auto { max-width: 100%; overscroll-behavior-x: contain; }
+#admin-main-content .font-mono { overflow-wrap: anywhere; }
+/* Width here is usable content width, after the sidebar and page padding. */
+@container admin-content (max-width: 1100px) {
+  #admin-main-content [class~="xl:grid-cols-4"],
+  #admin-main-content [class~="xl:grid-cols-5"],
+  #admin-main-content [class~="xl:grid-cols-6"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+  #admin-main-content [class*="xl:grid-cols-["] { grid-template-columns: minmax(0, 1fr); }
+}
+@container admin-content (max-width: 650px) {
+  #admin-main-content [class~="md:grid-cols-2"],
+  #admin-main-content [class~="md:grid-cols-3"],
+  #admin-main-content [class~="md:grid-cols-4"] { grid-template-columns: minmax(0, 1fr); }
+  .admin-page-header { flex-direction: column; align-items: stretch; }
+  #admin-main-content .admin-panel > .flex { flex-wrap: wrap; }
+}
+@media (max-width: 767px) {
+  .admin-workspace header { gap: 8px; padding-inline: 12px; }
+  #admin-main-content { padding-inline: 12px; }
+  .admin-workspace header button { flex-shrink: 0; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  .admin-workspace header button[aria-label="Open admin profile"] > span:nth-child(2),
+  .admin-workspace header button[aria-label="Open admin profile"] > svg { display: none; }
+}
+#admin-main-content svg { flex-shrink: 0; }

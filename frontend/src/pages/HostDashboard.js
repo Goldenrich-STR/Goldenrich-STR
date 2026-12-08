@@ -1,3 +1,4 @@
+import { hostPayoutSummary } from '../utils/hostPayoutSummary';
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -949,14 +950,14 @@ const HostDashboard = () => {
     }
   };
 
-  const totalEarningsPaise = payouts
-    .filter(p => p.status === 'paid')
-    .reduce((sum, p) => sum + (p.net_amount || 0), 0);
+  const payoutSummary = hostPayoutSummary(payouts);
+  const totalEarningsPaise = payoutSummary.totalGross;
 
   const formattedEarnings = new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(totalEarningsPaise / 100);
   const propertyRatings = properties
     .map((property) => Number(property.rating || property.average_rating || 0))
@@ -1013,7 +1014,7 @@ const HostDashboard = () => {
     { label: 'Active Listings', value: properties.filter(isLive).length, note: 'Available to guests', icon: Eye, statusFilter: 'live', tone: 'text-slate-700 bg-slate-100' },
     { label: 'Pending Review', value: properties.filter(isPending).length, note: 'Awaiting approval', icon: Calendar, statusFilter: 'pending_verification', tone: 'text-slate-700 bg-slate-100' },
     { label: 'Rejected Properties', value: properties.filter(isRejected).length, note: 'Needs correction', icon: AlertCircle, statusFilter: 'rejected', tone: 'text-slate-700 bg-slate-100' },
-    { label: 'Total Earnings', value: formattedEarnings, note: 'Paid payouts', icon: IndianRupee, tone: 'text-slate-700 bg-slate-100' },
+    { label: 'Total Earnings', value: formattedEarnings, note: 'Recorded host settlement value', icon: IndianRupee, tone: 'text-slate-700 bg-slate-100' },
     { label: 'Guest Rating', value: averageRating, note: 'Property reviews', icon: Star, action: () => navigate('/host/performance'), tone: 'text-slate-700 bg-slate-100' },
   ];
 
@@ -1095,7 +1096,7 @@ const HostDashboard = () => {
                   ['Host', user?.full_name || 'Host'],
                   ['KYC', user?.kyc_status || 'pending'],
                   ['Live Properties', properties.filter(isLive).length],
-                  ['Open Payouts', payouts.filter((p) => ['eligible', 'processing', 'needs_destination'].includes(p.status)).length],
+                  ['Open Payouts', payoutSummary.upcomingCount],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
                     <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">{label}</p>

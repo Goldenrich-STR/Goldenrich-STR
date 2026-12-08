@@ -3,6 +3,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel
 from typing import List, Optional
 from models.booking import Booking, BookingCreate, BookingResponse, BookingStatus
+from services.admin_assisted_booking import AssistedBookingCreate, resolve_customer, can_pay_booking
 from models.property import PropertyStatus
 from middleware.auth_middleware import get_current_user
 from services.razorpay_service import razorpay_service
@@ -608,7 +609,8 @@ async def _build_booking_quote(
         base_amount += per_day_food_amount * max(1, num_units)
         tax_slab_base_amount += per_day_food_amount
     elif property_dict.get("category") in {"residential", "commercial"}:
-        included_guests = int(property_dict.get("guest_size") or 1)
+        # Match the property preview: max_guests is the included capacity; guest_size is event metadata.
+        included_guests = max(1, int(property_dict.get("max_guests") or 1))
         requested_guests = max(1, int(payload.number_of_guests or 1))
         extra_guest_price = float(property_dict.get("extra_guest_price") or 0)
         extra_guest_amount = round(extra_guest_price * max(0, requested_guests - included_guests) * max(1, num_units), 2)
@@ -713,6 +715,35 @@ async def create_booking(
     current_user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_db)
 ):
+    return await _create_booking_for_guest(booking_data, current_user, db)
+
+
+@router.post("/admin/assisted", response_model=dict)
+async def create_assisted_booking(
+    payload: AssistedBookingCreate,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_db)
+):
+    if current_user.get('role') != 'admin':
+        raise HTTPException(403, 'Only admins can book for a customer')
+    data = payload.model_dump(mode='json', exclude={'customer'})
+    prop = await db.properties.find_one({'property_id':payload.property_id}, {'_id':0})
+    if not prop or prop.get('status') != PropertyStatus.LIVE.value:
+        raise HTTPException(400, 'Property is not available for booking')
+    customer = await resolve_customer(db, payload.customer, current_user)
+    result = await _create_booking_for_guest(BookingCreate(**data), customer, db,
+        admin_actor=current_user, guest_contact=payload.customer.model_dump(mode='json'))
+    await write_audit_log(db, user_id=current_user['user_id'], role='admin', module='bookings',
+        action='admin_assisted_booking_created', record_id=result['booking_id'],
+        new_value={'guest_id':customer['user_id'], 'property_id':payload.property_id},
+        reason='Admin booked on behalf of the customer; payment verification is still required')
+    return result
+
+
+async def _create_booking_for_guest(
+    booking_data: BookingCreate, current_user: dict, db,
+    admin_actor=None, guest_contact=None
+):
     """Create a new booking (soft lock) and return Razorpay order."""
     try:
         if current_user.get("role") != "guest":
@@ -804,11 +835,28 @@ async def create_booking(
             if (
                 existing_booking.get("guest_id") == current_user["user_id"]
                 and existing_booking.get("booking_status") == BookingStatus.SOFT_LOCK.value
+                and (not admin_actor or existing_booking.get("created_by_admin_id") == admin_actor.get("user_id"))
             ):
                 if not existing_booking.get("razorpay_order_id"):
-                    await db.bookings.delete_one({"booking_id": existing_booking["booking_id"]})
-                    existing_booking = None
-                else:
+                    if existing_booking.get("payment_order_state") in {"creating", "uncertain"}:
+                        recovered = await razorpay_service.call_async(
+                            "find_booking_order",
+                            amount=int(round(_booking_payable_amount(existing_booking) * 100)),
+                            currency=existing_booking.get("currency") or "INR",
+                            receipt=existing_booking["booking_id"][:40],
+                        )
+                        if not recovered.get("success"):
+                            raise HTTPException(status_code=503, detail=
+                                "Payment gateway response is delayed. This booking is retained for verification. "
+                                "Please retry shortly; do not make another payment.")
+                        existing_booking["razorpay_order_id"] = recovered["order"]["id"]
+                        await db.bookings.update_one({"booking_id": existing_booking["booking_id"]},
+                            {"$set": {"razorpay_order_id": recovered["order"]["id"],
+                                      "payment_order_state": "ready"}})
+                    else:
+                        await db.bookings.delete_one({"booking_id": existing_booking["booking_id"]})
+                        existing_booking = None
+                if existing_booking:
                     return {
                         "booking_id": existing_booking["booking_id"],
                         "razorpay_order_id": existing_booking.get("razorpay_order_id"),
@@ -898,7 +946,8 @@ async def create_booking(
             base_amount += per_day_food_amount * num_nights
             tax_slab_base_amount += per_day_food_amount
         elif property_dict.get("category") in {"residential", "commercial"}:
-            included_guests = int(property_dict.get("guest_size") or 1)
+            # Match the property preview: max_guests is the included capacity; guest_size is event metadata.
+            included_guests = max(1, int(property_dict.get("max_guests") or 1))
             requested_guests = max(1, int(booking_data.number_of_guests or 1))
             extra_guest_price = float(property_dict.get("extra_guest_price") or 0)
             extra_guests = max(0, requested_guests - included_guests)
@@ -987,9 +1036,16 @@ async def create_booking(
 
         # Insert booking into database
         booking_dict = booking.model_dump()
+        booking_dict["payment_order_state"] = "creating"
         booking_dict["check_in_date"] = booking_dict["check_in_date"].isoformat()
         booking_dict["check_out_date"] = booking_dict["check_out_date"].isoformat()
         booking_dict["currency"] = "INR"
+        from services.refund_policy_timing import POLICY_VERSION
+        booking_dict['refund_policy_context'] = {
+            'version': POLICY_VERSION, 'timezone': property_dict.get('timezone') or 'Asia/Kolkata',
+            'check_in_time': (booking_data.start_time if is_hourly else None) or property_dict.get('check_in_time') or '12:00',
+        }
+        booking_dict['cancellation_policy'] = str(property_dict.get('cancellation_policy') or 'standard')
         booking_dict["service_fee_percent"] = service_fee_percent
         booking_dict["tax_percent"] = tax_rate
         booking_dict["tax_slab_id"] = tax_slab_id
@@ -1011,6 +1067,10 @@ async def create_booking(
         booking_dict["extra_guest_fee"] = pricing["extra_guest_fee"]
         booking_dict["host_extra_guest_fee"] = pricing.get("host_extra_guest_fee", 0)
         booking_dict["subtotal_before_discount"] = pricing["subtotal_before_discount"]
+        if admin_actor:
+            booking_dict.update(booking_source='admin_assisted', created_by_admin_id=admin_actor['user_id'],
+                created_by_admin_name=admin_actor.get('full_name') or '', guest_contact=guest_contact,
+                customer_name=guest_contact['full_name'], customer_email=guest_contact['email'], customer_phone=guest_contact['phone'])
         await db.bookings.insert_one(booking_dict)
 
         logger.info(
@@ -1023,13 +1083,19 @@ async def create_booking(
         )
         
         # Create Razorpay order
-        razorpay_result = await razorpay_service.call_async("create_order",
-            amount=int(order_amount * 100),  # Convert to paise
+        razorpay_result = await razorpay_service.call_async("create_booking_order",
+            amount=int(round(order_amount * 100)),  # Convert to paise
             currency="INR",
             receipt=booking.booking_id[:40]
         )
         
         if not razorpay_result["success"]:
+            if razorpay_result.get("uncertain"):
+                await db.bookings.update_one({"booking_id": booking.booking_id},
+                    {"$set": {"payment_order_state": "uncertain"}})
+                raise HTTPException(status_code=503, detail=
+                    "Payment gateway response is delayed. This booking is retained for verification. "
+                    "Please retry shortly; do not make another payment.")
             await db.bookings.delete_one({"booking_id": booking.booking_id})
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -1039,7 +1105,7 @@ async def create_booking(
         # Update booking with Razorpay order ID
         await db.bookings.update_one(
             {"booking_id": booking.booking_id},
-            {"$set": {"razorpay_order_id": razorpay_result["order"]["id"]}}
+            {"$set": {"razorpay_order_id": razorpay_result["order"]["id"], "payment_order_state": "ready"}}
         )
         await _safe_payment_attempt_update(
             db,
@@ -1265,7 +1331,7 @@ async def get_booking_payment_status(
     booking_dict = await db.bookings.find_one({"booking_id": booking_id}, {"_id": 0})
     if not booking_dict:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
-    if booking_dict.get("guest_id") != current_user.get("user_id"):
+    if not can_pay_booking(current_user, booking_dict):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
     return await _booking_payment_status_payload(db, booking_dict)
 
@@ -1279,7 +1345,9 @@ async def retry_booking_payment(
     booking_dict = await db.bookings.find_one({"booking_id": booking_id}, {"_id": 0})
     if not booking_dict:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
-    if booking_dict.get("guest_id") != current_user.get("user_id"):
+    if booking_dict.get('cancellation_status') in {'requested', 'approved'}:
+        raise HTTPException(409, 'Payment is unavailable while this booking is being cancelled')
+    if not can_pay_booking(current_user, booking_dict):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
 
     status_payload = await _booking_payment_status_payload(db, booking_dict)
@@ -1351,7 +1419,9 @@ async def create_remaining_payment_order(
     booking_dict = await db.bookings.find_one({"booking_id": booking_id}, {"_id": 0})
     if not booking_dict:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
-    if booking_dict.get("guest_id") != current_user.get("user_id"):
+    if booking_dict.get('cancellation_status') in {'requested', 'approved'}:
+        raise HTTPException(409, 'Payment is unavailable while this booking is being cancelled')
+    if not can_pay_booking(current_user, booking_dict):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
 
     payment_type = str(booking_dict.get("payment_type") or "full").lower()
@@ -1471,7 +1541,7 @@ async def confirm_payment(
                 detail="Booking not found"
             )
         
-        if booking_dict["guest_id"] != current_user["user_id"]:
+        if not can_pay_booking(current_user, booking_dict):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Not authorized"
@@ -1773,7 +1843,7 @@ async def mock_pay_booking(
     booking_dict = await db.bookings.find_one({"booking_id": booking_id}, {"_id": 0})
     if not booking_dict:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
-    if booking_dict.get("guest_id") != current_user.get("user_id"):
+    if not can_pay_booking(current_user, booking_dict):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
 
     if booking_dict.get("booking_status") == BookingStatus.CONFIRMED.value:
@@ -1854,6 +1924,8 @@ async def _attach_property_info(db: AsyncIOMotorDatabase, bookings: list) -> lis
             "property_type": 1,
             "bhk_type": 1,
             "room_type": 1,
+            "units.unit_id": 1,
+            "units.name": 1,
             "category": 1,
             "booking_mode": 1,
             "instant_booking": 1,
@@ -1887,7 +1959,13 @@ async def _attach_property_info(db: AsyncIOMotorDatabase, bookings: list) -> lis
         },
     ).to_list(length=len(owner_ids) or 1)
     owner_map = {owner.get("user_id"): owner for owner in owners}
+    unit_names = {}
     for prop in props:
+        unit_names[prop["property_id"]] = {
+            unit["unit_id"]: unit.get("name")
+            for unit in (prop.pop("units", None) or [])
+            if isinstance(unit, dict) and unit.get("unit_id")
+        }
         owner = owner_map.get(prop.get("owner_id"))
         if owner:
             prop["host"] = owner
@@ -1895,6 +1973,8 @@ async def _attach_property_info(db: AsyncIOMotorDatabase, bookings: list) -> lis
     by_id = {p["property_id"]: p for p in props}
     for b in bookings:
         prop = by_id.get(b.get("property_id"))
+        if b.get("unit_id") and not b.get("unit_name"):
+            b["unit_name"] = unit_names.get(b.get("property_id"), {}).get(b["unit_id"]) or b["unit_id"]
         if prop and not b.get("booking_mode"):
             b["booking_mode"] = _normalize_booking_mode(prop)
         b["property"] = prop
@@ -1926,7 +2006,9 @@ def _canonical_booking_lifecycle(booking: dict) -> dict:
     refund = booking.get("refund") or {}
     refund_status = (refund.get("status") or "").lower() if isinstance(refund, dict) else ""
 
-    if refund_status in {"processed", "completed", "refunded", "success"}:
+    if booking.get("cancellation_status") == "requested":
+        status_code = "CANCELLATION_REQUESTED"
+    elif refund_status in {"processed", "completed", "refunded", "success"} and int(refund.get("refund_amount") or 0) > 0:
         status_code = "REFUNDED"
     elif refund_status in {"pending", "initiated", "processing"}:
         status_code = "REFUND_INITIATED"
@@ -1957,6 +2039,7 @@ def _canonical_booking_lifecycle(booking: dict) -> dict:
         "UPCOMING": ("Upcoming", "Your booking is coming up."),
         "CHECKED_IN": ("Checked-in", "Your booking is currently active."),
         "COMPLETED": ("Completed", "This booking is completed."),
+        "CANCELLATION_REQUESTED": ("Cancellation Requested", "Awaiting X-Space360 confirmation within 24-48 working hours."),
         "CANCELLED": ("Cancelled", "This booking has been cancelled."),
         "REFUND_INITIATED": ("Refund Initiated", "Your refund has been initiated."),
         "REFUNDED": ("Refunded", "Your refund has been completed."),
@@ -1995,8 +2078,8 @@ async def get_guest_bookings(
         bookings = await _promote_paid_legacy_bookings(db, bookings)
         bookings = await _attach_property_info(db, bookings)
         for b in bookings:
-            if b.get("booking_status") == "cancelled":
-                rfd = await db.refunds.find_one({"booking_id": b["booking_id"]}, {"_id": 0})
+            if b.get("booking_status") == "cancelled" or b.get("cancellation_request_id"):
+                rfd = await db.refunds.find_one({"refund_id": b["cancellation_request_id"]} if b.get("cancellation_request_id") else {"booking_id": b["booking_id"]}, {"_id": 0})
                 b["refund"] = rfd
         bookings = _attach_lifecycle_status(bookings)
 
@@ -2008,6 +2091,15 @@ async def get_guest_bookings(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to fetch bookings"
         )
+
+async def _attach_cancellation_refunds(db, bookings: list) -> list:
+    """Expose cancellation decisions to the host without changing booking status."""
+    for booking in bookings:
+        if booking.get("booking_status") == "cancelled" or booking.get("cancellation_request_id") or booking.get("cancellation_status") == "rejected":
+            query = {"refund_id": booking["cancellation_request_id"]} if booking.get("cancellation_request_id") else {"booking_id": booking["booking_id"]}
+            booking["refund"] = await db.refunds.find_one(query, {"_id": 0})
+    return bookings
+
 
 async def _attach_guest_info(db: AsyncIOMotorDatabase, bookings: list) -> list:
     """Embed minimal guest info (full_name, email, phone) into each booking."""
@@ -2043,6 +2135,7 @@ async def get_host_bookings(
         bookings = await _promote_paid_legacy_bookings(db, bookings)
         bookings = await _attach_property_info(db, bookings)
         bookings = await _attach_guest_info(db, bookings)
+        bookings = await _attach_cancellation_refunds(db, bookings)
         bookings = _attach_lifecycle_status(bookings)
 
         return {"bookings": bookings, "total": len(bookings)}
@@ -2071,6 +2164,8 @@ async def approve_host_approval_booking(
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
     booking = await _get_host_owned_booking(db, booking_id, current_user)
+    if booking.get('cancellation_status') in {'requested', 'approved'}:
+        raise HTTPException(409, 'Cancellation is under review; booking approval is on hold')
     current_status = booking.get("booking_status")
     if current_status == BookingStatus.CONFIRMED.value:
         return {"message": "Booking already approved", "booking_id": booking_id, "booking_status": current_status, "idempotent": True}
@@ -2121,6 +2216,16 @@ async def reject_host_approval_booking(
     if current_status != BookingStatus.AWAITING_HOST_APPROVAL.value:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only bookings awaiting host approval can be rejected")
 
+    if booking.get('payment_status') in {'paid', 'partially_paid', 'captured', 'success', 'completed'}:
+        from services.refund_workflow import request_cancellation
+        try:
+            refund = await request_cancellation(db, booking, current_user,
+                reason=(payload.reason if payload else None) or 'Host rejected booking request', cancellation_type='host')
+            return {'message': 'Host cancellation submitted for admin confirmation', 'booking_id': booking_id,
+                    'booking_status': current_status, 'cancellation_status': 'requested', 'refund': refund}
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+
     now_utc = datetime.now(timezone.utc)
     reason = (payload.reason if payload else None) or "Rejected by host"
     result = await db.bookings.update_one(
@@ -2129,26 +2234,6 @@ async def reject_host_approval_booking(
     )
     if result.modified_count == 0:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Booking request was already processed")
-
-    if booking.get("payment_status") in {"paid", "partially_paid"} and booking.get("razorpay_payment_id"):
-        try:
-            ensure_table = getattr(db, "ensure_table", None)
-            if ensure_table:
-                await ensure_table("refunds")
-            await db.refunds.update_one(
-                {"booking_id": booking_id},
-                {"$set": {
-                    "booking_id": booking_id,
-                    "payment_id": booking.get("razorpay_payment_id"),
-                    "amount": int(round(float(booking.get("paid_amount") or booking.get("total_amount") or 0) * 100)),
-                    "status": "initiated",
-                    "reason": "Host rejected booking request",
-                    "updated_at": now_utc,
-                }, "$setOnInsert": {"refund_id": f"refund_{booking_id}", "created_at": now_utc}},
-                upsert=True,
-            )
-        except Exception as refund_err:
-            logger.warning("Failed to create refund intent for rejected booking %s: %s", booking_id, refund_err)
 
     return {"message": "Booking rejected", "booking_id": booking_id, "booking_status": BookingStatus.REJECTED.value, "refund_status": "initiated" if booking.get("payment_status") in {"paid", "partially_paid"} else None}
 
@@ -2170,7 +2255,7 @@ async def get_booking_details(
             )
         
         # Check authorization
-        if booking_dict["guest_id"] != current_user["user_id"] and \
+        if not can_pay_booking(current_user, booking_dict) and \
            booking_dict["host_id"] != current_user["user_id"]:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -2186,8 +2271,8 @@ async def get_booking_details(
             if isinstance(ts, datetime) and ts.tzinfo is None:
                 booking_dict[ts_field] = ts.replace(tzinfo=timezone.utc)
 
-        if booking_dict.get("booking_status") == "cancelled":
-            rfd = await db.refunds.find_one({"booking_id": booking_dict["booking_id"]}, {"_id": 0})
+        if booking_dict.get("booking_status") == "cancelled" or booking_dict.get("cancellation_request_id"):
+            rfd = await db.refunds.find_one({"refund_id": booking_dict["cancellation_request_id"]} if booking_dict.get("cancellation_request_id") else {"booking_id": booking_dict["booking_id"]}, {"_id": 0})
             booking_dict["refund"] = rfd
         booking_dict.update(_booking_payment_progress(booking_dict))
         enriched = await _attach_property_info(db, [booking_dict])
@@ -2208,106 +2293,85 @@ async def get_booking_details(
         )
 
 
-@router.post("/{booking_id}/cancel")
-async def cancel_booking(
-    booking_id: str,
-    current_user: dict = Depends(get_current_user),
-    db: AsyncIOMotorDatabase = Depends(get_db),
-):
-    """Cancel a booking. Guest can cancel their own soft_lock or confirmed bookings."""
+class CancellationRequest(BaseModel):
+    reason: str = "Guest cancellation"
+
+
+@router.get("/{booking_id}/cancellation-preview")
+async def cancellation_preview(booking_id: str, current_user: dict = Depends(get_current_user), db=Depends(get_db)):
+    from services.refund_policy_quote import quote_refund
+    booking = await db.bookings.find_one({"booking_id": booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(404, "Booking not found")
+    if current_user.get('role') != 'admin' and current_user['user_id'] not in {booking.get('guest_id'), booking.get('host_id')}:
+        raise HTTPException(403, "Not authorized")
+    property_row = await db.properties.find_one({'property_id': booking.get('property_id')}, {'_id': 0}) or {}
+    kind = 'host' if current_user['user_id'] == booking.get('host_id') else 'guest'
     try:
-        booking_dict = await db.bookings.find_one({"booking_id": booking_id}, {"_id": 0})
-        if not booking_dict:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
-        if booking_dict["guest_id"] != current_user["user_id"]:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
+        return quote_refund(booking, property_row, cancellation_type=kind)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
 
-        current_status = booking_dict.get("booking_status")
-        if current_status == BookingStatus.CANCELLED.value:
-            from services.account_service import ensure_refund_for_cancelled_paid_booking
-            refund_info = await ensure_refund_for_cancelled_paid_booking(
-                db,
-                booking_dict,
-                reason="Guest cancellation",
-                initiated_by=current_user["user_id"],
-                initiated_by_role="guest",
-            )
-            return {"message": "Booking already cancelled", "booking_id": booking_id, "refund": refund_info}
-        if current_status not in (BookingStatus.SOFT_LOCK.value, BookingStatus.CONFIRMED.value):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Cannot cancel a booking in '{current_status}' state",
-            )
 
-        # Past check-in: block cancellation (in real app you'd allow with penalty)
-        if booking_dict.get("check_in_date") and booking_dict["check_in_date"] < datetime.now(timezone.utc).date().isoformat():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Cannot cancel a booking whose check-in has already passed",
-            )
+@router.post("/{booking_id}/cancel")
+async def cancel_booking(booking_id: str, payload: Optional[CancellationRequest] = None,
+                         current_user: dict = Depends(get_current_user), db=Depends(get_db)):
+    from services.refund_workflow import request_cancellation
+    booking = await db.bookings.find_one({'booking_id': booking_id}, {'_id': 0})
+    if not booking:
+        raise HTTPException(404, 'Booking not found')
+    if booking.get('guest_id') != current_user['user_id']:
+        raise HTTPException(403, 'Not authorized')
+    if booking.get('booking_status') == 'cancelled':
+        refund = await db.refunds.find_one({'booking_id': booking_id}, {'_id': 0})
+        return {'message': 'Booking already cancelled', 'booking_id': booking_id, 'refund': refund}
+    try:
+        refund = await request_cancellation(db, booking, current_user, reason=(payload.reason if payload else 'Guest cancellation'))
+        return {'message': 'Cancellation requested. X-Space360 will confirm within 24-48 working hours.',
+                'booking_id': booking_id, 'cancellation_status': 'requested', 'refund': refund}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
 
-        await db.bookings.update_one(
-            {"booking_id": booking_id},
-            {
-                "$set": {
-                    "booking_status": BookingStatus.CANCELLED.value,
-                    "cancelled_at": datetime.now(timezone.utc),
-                    "updated_at": datetime.now(timezone.utc),
-                }
-            },
-        )
 
-        # Free up the dates: remove booking-source blocked-date entry if present
-        try:
-            await db.blocked_dates.delete_many(
-                {"source": "booking", "source_id": booking_id}
-            )
-        except Exception as block_err:
-            logger.warning(f"Failed to remove booking blocked-date entry: {block_err}")
+@router.post("/{booking_id}/host-cancel")
+async def host_cancel_booking(booking_id: str, payload: CancellationRequest,
+                              current_user: dict = Depends(get_current_user), db=Depends(get_db)):
+    from services.refund_workflow import request_cancellation
+    booking = await db.bookings.find_one({'booking_id': booking_id}, {'_id': 0})
+    if not booking:
+        raise HTTPException(404, 'Booking not found')
+    if booking.get('host_id') != current_user['user_id']:
+        raise HTTPException(403, 'Not authorized')
+    try:
+        refund = await request_cancellation(db, booking, current_user, reason=payload.reason, cancellation_type='host')
+        return {'message': 'Host cancellation submitted for admin confirmation', 'refund': refund}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
 
-        # Phase 15 â€” auto-refund on cancel of a confirmed booking, per policy tier
-        refund_info = None
-        if current_status == BookingStatus.CONFIRMED.value:
-            try:
-                from services.account_service import ensure_refund_for_cancelled_paid_booking
-                refund_doc = await ensure_refund_for_cancelled_paid_booking(
-                    db,
-                    {**booking_dict, "booking_status": BookingStatus.CANCELLED.value},
-                    reason="Guest cancellation",
-                    initiated_by=current_user["user_id"],
-                    initiated_by_role="guest",
-                )
-                if refund_doc:
-                    refund_info = {
-                        "refund_id": refund_doc.get("refund_id"),
-                        "tier": refund_doc.get("policy_tier"),
-                        "percent": refund_doc.get("refund_percent"),
-                        "refund_paise": refund_doc.get("refund_amount"),
-                        "status": refund_doc.get("status"),
-                    }
-            except Exception as rf_err:
-                logger.warning(f"Refund creation on cancel failed: {rf_err}")
-        try:
-            from services.booking_notifications import notify_booking_cancelled
-            await notify_booking_cancelled(db, booking_dict, reason="Guest cancellation")
-        except Exception as notify_err:
-            logger.warning(f"Booking cancellation notification failed: {notify_err}")
 
-        logger.info(f"Booking cancelled: {booking_id} by guest {current_user['user_id']}")
-        return {
-            "message": "Booking cancelled",
-            "booking_id": booking_id,
-            "refund": refund_info,
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error cancelling booking: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to cancel booking",
-        )
+@router.post("/{booking_id}/refund-review")
+async def request_refund_review(booking_id: str, payload: CancellationRequest,
+                                current_user: dict = Depends(get_current_user), db=Depends(get_db)):
+    from services.refund_policy_quote import aware
+    booking = await db.bookings.find_one({'booking_id': booking_id}, {'_id': 0})
+    if not booking or booking.get('guest_id') != current_user['user_id']:
+        raise HTTPException(404, 'Booking not found')
+    refund = await db.refunds.find_one({'refund_id': booking['cancellation_request_id']} if booking.get('cancellation_request_id') else {'booking_id': booking_id}, {'_id': 0})
+    if not refund:
+        raise HTTPException(400, 'No refund decision to review')
+    if refund.get('status') == 'pending' and booking.get('cancellation_status') == 'requested':
+        raise HTTPException(400, 'Wait for the cancellation/refund decision before requesting a review')
+    start = booking.get('cancelled_at') or booking.get('cancellation_requested_at')
+    if not start or datetime.now(timezone.utc) > aware(start) + timedelta(days=7):
+        raise HTTPException(400, 'The 7-day refund review window has expired')
+    if len(payload.reason.strip()) < 3:
+        raise HTTPException(400, 'Please provide a review reason')
+    if refund.get('review_status') == 'requested':
+        return {'message': 'Your review request is already pending'}
+    await db.refunds.update_one({'refund_id': refund['refund_id']}, {'$set': {
+        'review_status': 'requested', 'review_reason': payload.reason.strip(), 'review_requested_at': datetime.now(timezone.utc)}})
+    await write_audit_log(db, user_id=current_user['user_id'], role='guest', module='refunds', action='refund_review_requested', record_id=refund['refund_id'], reason=payload.reason)
+    return {'message': 'Refund review requested. X-Space360 will communicate its decision.'}
 
 
 class ApplyCouponRequest(BaseModel):
@@ -2396,7 +2460,7 @@ async def apply_coupon(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Booking not found"
             )
-        if booking_dict["guest_id"] != current_user["user_id"]:
+        if not can_pay_booking(current_user, booking_dict):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Not authorized"

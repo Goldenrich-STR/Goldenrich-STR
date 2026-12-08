@@ -1,0 +1,61 @@
+/* Popup-only sizing: no page styles or offer logic are changed. */
+.campaign-offer-overlay {
+  height: 100vh;
+  height: 100dvh;
+  padding: 12px;
+  overflow: hidden;
+}
+.campaign-offer-dialog {
+  flex-shrink: 0;
+  width: min(440px, calc(100vw - 24px));
+  min-width: 0;
+  transform-origin: center;
+}
+.campaign-offer-photo { padding: 10px 10px 0; }
+.campaign-offer-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.campaign-offer-body { padding: clamp(12px, 2vh, 22px) 24px 22px; }
+.campaign-offer-discount { padding: 6px 18px; font-size: 18px; }
+.campaign-offer-name {
+  margin: 10px 0 0;
+  font-size: clamp(22px, 4.2vh, 36px);
+  overflow-wrap: anywhere;
+}
+.campaign-offer-divider { margin-top: 12px; margin-bottom: 12px; }
+.campaign-offer-dates { margin-top: 6px; }
+.campaign-offer-terms { margin-top: 12px; padding: 5px 0; }
+.campaign-offer-explore { margin-top: 12px; padding-top: 13px; padding-bottom: 13px; }
+@media (max-width: 380px) {
+  .campaign-offer-body { padding-left: 16px; padding-right: 16px; }
+  .campaign-offer-photo span { font-size: 9px; letter-spacing: 0.12em; }
+}
+@media (max-height: 600px) {
+  .campaign-offer-body { padding-top: 10px; padding-bottom: 14px; }
+  .campaign-offer-name { margin-top: 8px; font-size: 24px; }
+  .campaign-offer-divider { margin-top: 8px; margin-bottom: 8px; }
+  .campaign-offer-terms { margin-top: 6px; }
+  .campaign-offer-explore { margin-top: 6px; }
+}
+@media (max-height: 450px) and (min-width: 600px) {
+  .campaign-offer-dialog {
+    display: grid;
+    grid-template-columns: 38% minmax(0, 1fr);
+    max-width: 680px;
+    width: min(680px, calc(100vw - 24px));
+  }
+  .campaign-offer-photo { padding: 10px; }
+  .campaign-offer-photo > div { height: 100%; }
+  .campaign-offer-image { height: 100%; min-height: 260px; aspect-ratio: auto; }
+  .campaign-offer-photo span { right: 10px; left: 10px; font-size: 9px; }
+  .campaign-offer-body { padding-top: 18px; }
+  .campaign-offer-name { padding: 0 12px; }
+}
+@media (max-height: 450px) and (max-width: 599px) {
+  .campaign-offer-photo { display: none; }
+  .campaign-offer-body { padding-top: 36px; }
+}

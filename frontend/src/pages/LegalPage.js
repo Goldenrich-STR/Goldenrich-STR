@@ -1,6 +1,8 @@
+import { REFUND_POLICY_TEXT } from '../utils/refundPolicyContent';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { 
   CheckCircle, FileText, Shield, Sparkles, Menu, X, 
   MapPin, Mail, Phone, Facebook, Instagram, Youtube, Lock
@@ -58,6 +60,14 @@ const DEFAULT_FOOTER_DATA = {
 };
 
 const markdownComponents = {
+  table: ({ node, ...props }) => (
+    <div className="my-5 max-w-full overflow-x-auto rounded-xl border border-slate-200" role="region" aria-label="Policy table" tabIndex={0}>
+      <table className="w-full min-w-[420px] border-collapse text-left text-sm md:text-base" {...props} />
+    </div>
+  ),
+  thead: ({ node, ...props }) => <thead className="bg-slate-100 text-charcoal" {...props} />,
+  th: ({ node, ...props }) => <th scope="col" className="border border-slate-200 px-4 py-3 font-bold align-top" {...props} />,
+  td: ({ node, ...props }) => <td className="border border-slate-200 px-4 py-3 align-top text-charcoal-light" {...props} />,
   h1: ({ node, ...props }) => <h1 className="text-2xl md:text-3xl font-extrabold text-charcoal mb-4 tracking-tight" {...props} />,
   h2: ({ node, ...props }) => <h2 className="text-xl md:text-2xl font-bold text-charcoal mt-8 mb-3 tracking-tight" {...props} />,
   h3: ({ node, ...props }) => <h3 className="text-lg font-bold text-charcoal mt-6 mb-2" {...props} />,
@@ -123,13 +133,13 @@ const LegalPage = () => {
         text: legalData.privacy_text,
         status: 'Active',
       } : null,
-      legalData.refund_text ? {
+      {
         id: 'refund-policy',
         type: 'policy',
         title: legalData.refund_label || 'Cancellation & Refund Policy',
-        text: legalData.refund_text,
+        text: REFUND_POLICY_TEXT,
         status: 'Active',
-      } : null,
+      },
     ].filter(Boolean);
 
     const customDocs = Array.isArray(legalData.custom_policies)
@@ -487,7 +497,7 @@ const LegalPage = () => {
                 </div>
 
                 <article className="prose max-w-none font-sans">
-                  <ReactMarkdown components={markdownComponents}>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
                     {selectedDoc?.text || 'No content is available for this legal document.'}
                   </ReactMarkdown>
                 </article>

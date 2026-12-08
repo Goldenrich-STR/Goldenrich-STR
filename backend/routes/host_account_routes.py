@@ -12,6 +12,7 @@ from middleware.auth_middleware import get_current_user
 from models.transaction import HostPayoutPreferenceUpdate, PayoutDestinationType
 from models.user import UserRole
 from services.account_service import sweep_payout_eligibility
+from services.host_payout_reporting import host_payout_projection
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/host", tags=["Host Payouts"])
@@ -155,35 +156,26 @@ async def list_my_payouts(
     if payout_status:
         query["status"] = payout_status
     cursor = db.payouts.find(query, {"_id": 0}).sort("eligible_at", -1)
-    items = await cursor.to_list(length=200)
+    items = await cursor.to_list(length=None)
     visible_items = []
     for p in items:
         prop = await db.properties.find_one(
             {"property_id": p["property_id"]},
             {"_id": 0, "title": 1, "city": 1},
         )
-        booking = await db.bookings.find_one(
-            {"booking_id": p["booking_id"]},
-            {
-                "_id": 0,
-                "check_in_date": 1,
-                "check_out_date": 1,
-                "total_amount": 1,
-                "booking_status": 1,
-                "status": 1,
-                "payment_status": 1,
-                "refund_status": 1,
-                "cancelled_at": 1,
-                "canceled_at": 1,
-                "cancellation_date": 1,
-                "refund_initiated_at": 1,
-                "refunded_at": 1,
-            },
-        )
+        booking = await db.bookings.find_one({"booking_id": p["booking_id"]}, {"_id": 0})
         if _is_cancelled_settlement(booking, p):
             continue
+        try:
+            p = await host_payout_projection(db, p, booking)
+        except Exception as exc:
+            logger.warning("Could not project host payout %s: %s", p.get("payout_id"), exc)
+            p = {**p, "financial_review_required": True}
         p["property"] = prop
-        p["booking"] = booking
+        p["booking"] = {key: booking[key] for key in (
+            "booking_id", "check_in_date", "check_out_date", "total_amount", "booking_status",
+            "payment_status", "refund_status", "cancellation_status", "settlement_hold"
+        ) if key in (booking or {})}
         visible_items.append(p)
     items = visible_items
     return {"payouts": items, "total": len(items)}

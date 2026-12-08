@@ -19,7 +19,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { accountAPI, bookingAPI } from '../services/api';
+import { accountAPI } from '../services/api';
+import { hostPayoutSummary, hostPayoutTrend } from '../utils/hostPayoutSummary';
 import HostSupportWidget from '../components/HostSupportWidget';
 import HostWorkspaceShell from '../components/HostWorkspaceShell';
 
@@ -27,7 +28,8 @@ const fmtINR = (paise) =>
   new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format((paise || 0) / 100);
 
 const fmtDate = (value) => {
@@ -45,7 +47,7 @@ const cycleDelay = (cycle) => {
 
 const statusStyle = (status) => (
   status === 'paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-  status === 'eligible' ? 'bg-amber-50 text-amber-700 border-amber-200' :
+  ['pending', 'eligible'].includes(status) ? 'bg-amber-50 text-amber-700 border-amber-200' :
   status === 'processing' ? 'bg-blue-50 text-blue-700 border-blue-200' :
   status === 'needs_destination' ? 'bg-orange-50 text-orange-700 border-orange-200' :
   'bg-red-50 text-red-700 border-red-200'
@@ -72,7 +74,6 @@ const HostPayouts = () => {
   });
   const [masked, setMasked] = useState(null);
   const [payouts, setPayouts] = useState([]);
-  const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -82,10 +83,9 @@ const HostPayouts = () => {
   const load = async () => {
     setLoading(true);
     try {
-      const [pr, py, bk] = await Promise.all([
+      const [pr, py] = await Promise.all([
         accountAPI.getHostPayoutPreference(),
         accountAPI.listMyPayouts(),
-        bookingAPI.getHostBookings(),
       ]);
       const p = pr.data.payout_preference || {};
       setPref({
@@ -98,7 +98,9 @@ const HostPayouts = () => {
       });
       setMasked(p.bank_account_number_masked || null);
       setPayouts(py.data.payouts || []);
-      setBookings(bk.data.bookings || []);
+      setError('');
+    } catch (error) {
+      setError(error.response?.data?.detail || 'Could not load payout figures. Please retry.');
     } finally {
       setLoading(false);
     }
@@ -109,69 +111,8 @@ const HostPayouts = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const summary = useMemo(() => {
-    const now = new Date();
-    const month = now.getMonth();
-    const year = now.getFullYear();
-    const inThisMonth = (value) => {
-      const d = value ? new Date(value) : null;
-      return d && !Number.isNaN(d.getTime()) && d.getMonth() === month && d.getFullYear() === year;
-    };
-
-    const isEarnedBooking = (b) =>
-      ['confirmed', 'completed'].includes(String(b.booking_status || '').toLowerCase()) &&
-      ['paid', 'captured'].includes(String(b.payment_status || '').toLowerCase());
-    const bookingDate = (b) => b.check_in_date || b.created_at;
-    const thisMonthBookings = bookings.filter((b) => isEarnedBooking(b) && inThisMonth(bookingDate(b)));
-    const allEarnedBookings = bookings.filter(isEarnedBooking);
-    const paid = payouts.filter((p) => p.status === 'paid');
-    const upcoming = payouts.filter((p) => ['eligible', 'processing', 'needs_destination'].includes(p.status));
-    const totalGross = thisMonthBookings.reduce((sum, b) => sum + Math.round(Number(b.total_amount || 0) * 100), 0);
-    const totalFee = Math.round(totalGross * 0.10);
-    const totalTds = thisMonthBookings.reduce((sum, b) => {
-      const payout = payouts.find((p) => p.booking_id === b.booking_id);
-      if (payout?.tds_amount !== undefined && payout?.tds_amount !== null) return sum + Number(payout.tds_amount || 0);
-      return sum + Math.round(Number(b.total_amount || 0) * 100 * 0.01);
-    }, 0);
-    const totalNet = Math.max(0, totalGross - totalFee - totalTds);
-    const lifetimeGross = allEarnedBookings.reduce((sum, b) => sum + Math.round(Number(b.total_amount || 0) * 100), 0);
-    const lifetimeFee = Math.round(lifetimeGross * 0.10);
-    const lifetimeTds = Math.round(lifetimeGross * 0.01);
-    const lifetimeNet = Math.max(0, lifetimeGross - lifetimeFee - lifetimeTds);
-    const paidNet = paid.reduce((sum, p) => sum + (p.net_amount || 0), 0);
-    const payoutUpcomingNet = upcoming.reduce((sum, p) => sum + (p.net_amount || 0), 0);
-    const unpaidEarnedNet = Math.max(0, totalNet - paidNet);
-    const upcomingNet = Math.max(payoutUpcomingNet, unpaidEarnedNet);
-    const latestPaid = paid
-      .map((p) => p.processed_at || p.updated_at || p.eligible_at)
-      .filter(Boolean)
-      .sort((a, b) => new Date(b) - new Date(a))[0];
-    const nextEligible = upcoming
-      .map((p) => p.eligible_at)
-      .filter(Boolean)
-      .sort((a, b) => new Date(a) - new Date(b))[0];
-
-    return { totalGross, totalFee, totalTds, totalNet, lifetimeGross, lifetimeFee, lifetimeTds, lifetimeNet, paidNet, upcomingNet, latestPaid, nextEligible, hasUnpaidEarnings: unpaidEarnedNet > 0 };
-  }, [payouts, bookings]);
-
-  const chartData = useMemo(() => {
-    const buckets = new Map();
-    const sourceRows = payouts.length
-      ? payouts.map((p) => ({ date: p.processed_at || p.eligible_at || p.created_at, amount: p.net_amount || 0 }))
-      : bookings
-          .filter((b) => ['confirmed', 'completed'].includes(String(b.booking_status || '').toLowerCase()) && ['paid', 'captured'].includes(String(b.payment_status || '').toLowerCase()))
-          .map((b) => ({ date: b.check_in_date || b.created_at, amount: Math.round(Number(b.total_amount || 0) * 100 * 0.90) }));
-    sourceRows.forEach((row) => {
-      const dateValue = row.date;
-      const d = dateValue ? new Date(dateValue) : null;
-      if (!d || Number.isNaN(d.getTime())) return;
-      const key = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
-      buckets.set(key, (buckets.get(key) || 0) + (row.amount || 0));
-    });
-    const rows = Array.from(buckets.entries()).slice(-6).map(([label, amount]) => ({ label, amount }));
-    const max = Math.max(1, ...rows.map((r) => r.amount));
-    return rows.map((r) => ({ ...r, height: Math.max(12, Math.round((r.amount / max) * 118)) }));
-  }, [payouts, bookings]);
+  const summary = useMemo(() => hostPayoutSummary(payouts), [payouts]);
+  const chartData = useMemo(() => hostPayoutTrend(payouts), [payouts]);
 
   const chartMaxRupees = useMemo(() => {
     const maxPaise = Math.max(1, ...chartData.map((r) => r.amount || 0));
@@ -196,15 +137,14 @@ const HostPayouts = () => {
 
   const downloadStatement = () => {
     const rows = [
-      ['Payout ID', 'Payout Date', 'Booking ID', 'Property', 'Gross INR', 'Platform Fee INR', 'TDS INR', 'Net INR', 'Status'],
-      ...payouts.map((p) => [
+      ['Payout ID', 'Payout Date', 'Booking ID', 'Property', 'Host Value INR', 'TDS INR', 'Net INR', 'Status'],
+      ...summary.rows.map((p) => [
         p.payout_id,
         fmtDate(p.processed_at || p.eligible_at),
         p.booking_id,
         p.property?.title || p.property_id,
         ((p.gross_amount || 0) / 100).toFixed(2),
-        ((p.platform_fee || 0) / 100).toFixed(2),
-        ((p.tds_amount || Math.round((p.gross_amount || 0) * 0.01)) / 100).toFixed(2),
+        ((p.tds_amount ?? 0) / 100).toFixed(2),
         ((p.net_amount || 0) / 100).toFixed(2),
         p.status,
       ]),
@@ -246,7 +186,7 @@ const HostPayouts = () => {
         ['Host', user?.full_name || 'Host'],
         ['Destination', pref.preferred === 'bank' ? 'bank' : 'upi'],
         ['Payouts', payouts.length],
-        ['Upcoming', payouts.filter((p) => ['eligible', 'processing', 'needs_destination'].includes(p.status)).length],
+        ['Upcoming', summary.upcomingCount],
       ]}
     >
       <div className="space-y-5" data-testid="host-payouts-page">
@@ -271,6 +211,8 @@ const HostPayouts = () => {
           ))}
         </div>
 
+        {summary.reviewCount > 0 && <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">{summary.reviewCount} settlement(s) need financial review and are excluded from the totals until verified.</div>}
+        {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm">{error}</div>}
         {loading ? (
           <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center text-charcoal-muted font-bold text-xs uppercase tracking-widest">
             Loading payouts data...
@@ -280,9 +222,9 @@ const HostPayouts = () => {
             {tab === 'overview' && (
               <div className="space-y-5">
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
-                  <MetricCard title="Total Earnings" value={fmtINR(summary.totalGross)} note="This month" icon={Wallet} color="blue" />
+                  <MetricCard title="Total Earnings" value={fmtINR(summary.totalGross)} note="Recorded host settlement value" icon={Wallet} color="blue" />
                   <MetricCard title="Net Payout" value={fmtINR(summary.paidNet)} note={summary.latestPaid ? `Paid out ${fmtDate(summary.latestPaid)}` : 'No paid payouts yet'} icon={Banknote} color="green" />
-                  <MetricCard title="Upcoming Payout" value={fmtINR(summary.upcomingNet)} note={summary.nextEligible ? `Scheduled ${fmtDate(summary.nextEligible)}` : summary.hasUnpaidEarnings ? 'Pending earned payout' : 'No pending payout'} icon={CalendarDays} color="amber" />
+                  <MetricCard title="Upcoming Payout" value={fmtINR(summary.upcomingNet)} note={summary.nextEligible ? `Due ${fmtDate(summary.nextEligible)}` : summary.upcomingCount ? 'Awaiting settlement' : 'No pending payout'} icon={CalendarDays} color="amber" />
                   <MetricCard title="Payout Frequency" value={pref.payout_cycle || 'Daily'} note={`After ${cycleDelay(pref.payout_cycle)} day cycle`} icon={Clock} color="purple" />
                   <MetricCard title="Payout Account" value={pref.preferred === 'bank' ? 'Bank Account' : 'UPI / VPA'} note={destinationLabel} icon={Landmark} color="sky" />
                 </div>
@@ -292,24 +234,26 @@ const HostPayouts = () => {
                     <div className="grid grid-cols-1 lg:grid-cols-[330px_1fr] gap-5">
                       <section className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
                         <h2 className="text-sm font-bold text-charcoal">Earnings Overview</h2>
-                        <p className="text-[11px] text-charcoal-muted font-semibold mt-1">This Month</p>
+                        <p className="text-[11px] text-charcoal-muted font-semibold mt-1">All recorded settlements</p>
                         <div className="mt-5 space-y-3 text-xs">
-                          <AmountLine label="Booking Revenue" amount={summary.totalGross} />
-                          <AmountLine label="Platform Commission (10%)" amount={-summary.totalFee} muted />
-                          <AmountLine label="TDS Deducted (1%)" amount={-summary.totalTds} muted />
+                          <AmountLine label="Host Booking Value" amount={summary.totalGross} />
+                          <AmountLine label="TDS on settlements" amount={-summary.totalTds} muted />
+                          {summary.otherDeductions !== 0 && <AmountLine label="Other recorded adjustments" amount={-summary.otherDeductions} muted />}
                           <div className="border-t border-gray-100 pt-3">
                             <AmountLine label="Total Net Earnings" amount={summary.totalNet} strong />
                             <AmountLine label="Paid Payout Received" amount={summary.paidNet} muted />
                             <AmountLine label="Pending / Upcoming Payout" amount={summary.upcomingNet} muted />
+                            {summary.heldNet > 0 && <AmountLine label="On hold" amount={summary.heldNet} muted />}
+                            {summary.attentionNet > 0 && <AmountLine label="Needs attention" amount={summary.attentionNet} muted />}
                           </div>
                         </div>
                       </section>
 
                       <section className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm min-h-[260px] overflow-hidden">
                         <div className="flex items-center justify-between gap-3">
-                          <h2 className="text-sm font-bold text-charcoal">Net Earnings Trend</h2>
+                          <h2 className="text-sm font-bold text-charcoal">Net Settlement Amounts</h2>
                           <span className="text-[11px] font-semibold text-charcoal-muted border border-gray-100 rounded-lg px-3 py-1">
-                            Last {Math.max(chartData.length, 1)} payouts
+                            Last {Math.max(chartData.length, 1)} settlement dates
                           </span>
                         </div>
                         <div className="relative h-44 mt-5 overflow-x-auto px-2">
@@ -341,7 +285,7 @@ const HostPayouts = () => {
                       </section>
                     </div>
 
-                    <PayoutHistory payouts={payouts.slice(0, 5)} compact />
+                    <PayoutHistory payouts={payouts.slice(0, 5)} compact onViewAll={() => setTab('history')} />
                     <EarningsInsightBanner onDownload={downloadStatement} />
                   </div>
 
@@ -359,7 +303,7 @@ const HostPayouts = () => {
                       title="Payout Information"
                       lines={[
                         'Payouts are released by admin from Account > Payouts.',
-                        '10% platform commission is deducted per booking.',
+                        'Host earnings use booking settlement values, excluding customer GST and customer-side fees.',
                         'Eligible payouts depend on your selected payout cycle.',
                       ]}
                     />
@@ -417,11 +361,11 @@ const AmountLine = ({ label, amount, strong, muted }) => (
   </div>
 );
 
-const PayoutHistory = ({ payouts, compact = false }) => (
+const PayoutHistory = ({ payouts, compact = false, onViewAll }) => (
   <section className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm" data-testid="my-payouts-card">
     <div className="flex items-center justify-between gap-3 mb-4">
       <h2 className="text-sm font-bold text-charcoal">Payout History</h2>
-      {compact && <span className="text-[11px] font-bold text-blue-700">View All Payouts</span>}
+      {compact && <button type="button" onClick={onViewAll} className="text-[11px] font-bold text-blue-700">View All Payouts</button>}
     </div>
     {payouts.length === 0 ? (
       <div className="py-12 text-center text-xs font-semibold text-charcoal-muted border border-dashed border-gray-200 rounded-2xl">
@@ -451,7 +395,7 @@ const PayoutHistory = ({ payouts, compact = false }) => (
                   <td className="py-3 pr-4 font-mono text-[11px] text-charcoal">{p.payout_id}</td>
                   <td className="py-3 pr-4 font-semibold text-charcoal">{fmtDate(p.processed_at || p.eligible_at)}</td>
                   <td className="py-3 pr-4 text-charcoal-muted">{fmtDate(fromDate)} - {fmtDate(toDate)}</td>
-                  <td className="py-3 pr-4 text-right font-bold text-charcoal">{fmtINR(p.net_amount)}</td>
+                  <td className="py-3 pr-4 text-right font-bold text-charcoal">{p.financial_review_required ? 'Needs review' : fmtINR(p.net_amount)}</td>
                   <td className="py-3 pr-4 text-center">
                     <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-[10px] font-bold capitalize ${statusStyle(p.status)}`}>
                       <StatusIcon className="w-3 h-3" />
@@ -523,7 +467,7 @@ const EarningsInsightBanner = ({ onDownload }) => (
 const PreferencePanel = ({ pref, setPref, masked, save, saving, message, error }) => (
   <section className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
     <h2 className="text-sm font-bold text-charcoal">Payout Destination</h2>
-    <p className="text-[11px] text-charcoal-muted font-semibold mt-1">Platform fee is 10%; you keep 90% of each booking.</p>
+    <p className="text-[11px] text-charcoal-muted font-semibold mt-1">Your payout is based on the recorded host settlement and applicable deductions.</p>
 
     <div className="grid grid-cols-2 gap-2 mt-4">
       {[

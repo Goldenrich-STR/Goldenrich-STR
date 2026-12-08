@@ -1,0 +1,117 @@
+/* Only the campaign strip and its reserved mobile hero space are styled here. */
+.landing-campaign-offer-slot {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
+  z-index: 1;
+}
+.landing-campaign-offer-strip,
+.landing-campaign-offer-strip * {
+  font-family: Inter, 'Plus Jakarta Sans', system-ui, -apple-system,
+    BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+.landing-campaign-offer-strip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 9px;
+  border: 1px solid #eddfd6;
+  border-radius: 999px;
+  background: linear-gradient(110deg, #fffdf5, #f5f8ef 65%, #fff0f4);
+  color: #285446;
+  box-shadow: 0 5px 20px rgb(22 48 37 / 13%);
+  text-align: left;
+}
+.landing-campaign-strip-discount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border: 1px solid #f0cdd8;
+  border-radius: 999px;
+  background: #fce9ef;
+  color: #7c3f53;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.landing-campaign-offer-strip .landing-campaign-strip-name {
+  min-width: 0;
+  max-width: 280px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: 'Playfair Display', serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #24483d;
+}
+.landing-campaign-strip-dates {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 1px solid #dfe4d5;
+  padding-left: 8px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #526757;
+  white-space: nowrap;
+}
+.landing-campaign-strip-dates > span {
+  font-size: 8px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #74816a;
+}
+.landing-campaign-strip-explore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #285446;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.landing-campaign-strip-explore:hover { background: #1d4236; color: #fff; }
+.landing-campaign-strip-explore:focus-visible { outline: 2px solid #285446; outline-offset: 3px; }
+@media (max-width: 767px) {
+  .landing-campaign-offer-slot { width: calc(100% - 12px); max-width: 420px; bottom: calc(100% + 8px); }
+  .landing-campaign-offer-strip {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 6px;
+    row-gap: 2px;
+    padding: 5px 7px;
+    border-radius: 16px;
+  }
+  .landing-campaign-strip-discount { font-size: 10px; gap: 3px; padding: 4px 5px; }
+  .landing-campaign-strip-discount svg { display: none; }
+  .landing-campaign-offer-strip .landing-campaign-strip-name { max-width: none; font-size: 14px; }
+  .landing-campaign-strip-explore { grid-column: 3; grid-row: 1; min-height: 30px; padding: 5px 8px; font-size: 10px; }
+  .landing-campaign-strip-dates {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    border: 0;
+    padding: 0;
+    font-size: 10px;
+  }
+  .landing-campaign-strip-dates > span { font-size: 8px; align-self: center; }
+  .campaign-offer-hero-content.has-campaign-offer { padding-bottom: 120px; }
+}

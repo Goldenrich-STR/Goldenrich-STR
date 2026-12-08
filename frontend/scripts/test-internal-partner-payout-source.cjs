@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../src/pages/admin/FinanceSettlements.js'),'utf8');
+const helper=source.match(/const isFeeExemptPartnerSource = [\s\S]*?\n};/);assert(helper);
+const ctx={};vm.createContext(ctx);vm.runInContext(helper[0]+'\nthis.exempt=isFeeExemptPartnerSource;',ctx);
+const rows=[{booking_id:'internal',booking:{finance_display_policy:{group_receipts:true,suppress_customer_fees:true}}}];
+assert.equal(ctx.exempt({booking_id:'internal'},rows),true);
+assert.equal(ctx.exempt(rows[0],rows),true);
+assert.equal(ctx.exempt({booking_id:'internal',booking:{}},rows),true);
+assert.equal(ctx.exempt({booking_id:'internal',booking:{booking_id:'internal',base_amount:12000}},rows),true);
+assert.equal(ctx.exempt({booking_id:'ordinary'},rows),false);
+assert.equal(ctx.exempt({},rows),false);
+assert.equal(ctx.exempt({booking_id:'internal'},[]),false);
+assert(source.includes('if (isFeeExemptPartnerSource(txn, transactions)) return;'));
+console.log('PASS: payout-derived and transaction-derived exempt rows skipped; unrelated bookings unchanged.');

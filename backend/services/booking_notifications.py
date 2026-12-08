@@ -22,7 +22,7 @@ async def _booking_message_data(db: AsyncIOMotorDatabase, booking: dict) -> tupl
         "booking_id": booking.get("booking_id"),
         "property_id": booking.get("property_id"),
         "property_title": prop.get("title") or "Your property",
-        "guest_name": guest.get("full_name") or "Guest",
+        "guest_name": booking.get("customer_name") or guest.get("full_name") or "Guest",
         "host_name": host.get("full_name") or "Host",
         "check_in_date": booking.get("check_in_date") or "",
         "check_out_date": booking.get("check_out_date") or "",
@@ -273,7 +273,7 @@ async def notify_host_booking_confirmed(db: AsyncIOMotorDatabase, booking: dict)
             return
 
         property_title = (prop or {}).get("title", "your property")
-        guest_name = (guest or {}).get("full_name", "A guest")
+        guest_name = booking.get("customer_name") or (guest or {}).get("full_name", "A guest")
         host_name = host.get("full_name", "there")
         payout = (booking.get("base_amount", 0) or 0) - (booking.get("service_fee", 0) or 0)
 
@@ -552,9 +552,9 @@ async def notify_guest_refund_processed(db: AsyncIOMotorDatabase, refund_dict: d
             logger.warning(f"Guest not found for refund notification: {refund_dict.get('refund_id')}")
             return
 
-        refund_amt_inr = round(refund_dict.get("refund_amount", 0) / 100)
+        refund_amt_inr = refund_dict.get("refund_amount", 0) / 100
         message = (
-            f"X-Space360: Your refund of ₹{refund_amt_inr:,} has been successfully received/processed. "
+            f"X-Space360: Your refund of ₹{refund_amt_inr:,.2f} has been processed to your original payment source. Bank credit may take 8-10 business days. "
             f"Booking ID: {refund_dict['booking_id']}."
         )
 
@@ -581,7 +581,7 @@ async def notify_guest_refund_processed(db: AsyncIOMotorDatabase, refund_dict: d
             db=db,
             user_id=refund_dict["guest_id"],
             notification_type=NotificationType.REFUND_RECEIVED,
-            title="Refund Received",
+            title="Refund Processed",
             message=message,
             channels=channels,
             data={

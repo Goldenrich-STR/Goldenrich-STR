@@ -1,0 +1,17 @@
+/* Constrain the browse page's scroll regions, rather than hiding document overflow. */
+.browse-workspace { min-width: 0; width: 100%; }
+.browse-workspace > * { min-width: 0; max-width: 100%; }
+.browse-workspace .overflow-x-auto { width: 100%; min-width: 0; max-width: 100%; overscroll-behavior-x: contain; }
+.browse-workspace form { min-width: 0; }
+.browse-workspace input { min-width: 0; }
+@media (max-width: 1023px) {
+  .browse-workspace [class~="w-72"] { width: min(288px, calc(100vw - 32px)); }
+  .browse-workspace [class~="space-x-4"] { flex-wrap: wrap; gap: 12px; }
+}
+.browse-pagination { max-width: 100%; }
+
+@media (min-width: 1024px) {
+  .browse-search-capsule { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(110px, .5fr) auto; }
+  .browse-search-capsule > div { width: auto; min-width: 0; }
+  .browse-search-capsule > div[class~="w-[1px]"] { display: none; }
+}

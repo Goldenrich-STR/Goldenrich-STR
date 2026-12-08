@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 # Context variable to hold the user-agent of the current request to detect test runner requests
 request_user_agent_var = contextvars.ContextVar("request_user_agent", default="")
+order_http_timeout_var = contextvars.ContextVar("order_http_timeout", default=None)
 
 
 class _TimeoutSession(requests.Session):
@@ -27,7 +28,9 @@ class _TimeoutSession(requests.Session):
         self._default_timeout = (connect_timeout, read_timeout)
 
     def request(self, method, url, **kwargs):
-        kwargs.setdefault("timeout", self._default_timeout)
+        # The SDK may supply its own 10-second timeout. The application owns
+        # this bound, including the separate order creation/recovery limits.
+        kwargs["timeout"] = order_http_timeout_var.get() or self._default_timeout
         return super().request(method, url, **kwargs)
 
 
@@ -90,6 +93,9 @@ class RazorpayService:
         the single Uvicorn worker.
         """
         timeout = float(os.getenv("RAZORPAY_ASYNC_TIMEOUT_SECONDS", "15"))
+        if operation == "create_booking_order":
+            # Allow the bounded POST plus one read-only reconciliation GET to finish.
+            timeout = max(timeout, 45.0)
         method = getattr(self, operation)
         try:
             return await asyncio.wait_for(
@@ -101,6 +107,7 @@ class RazorpayService:
             return {
                 "success": False,
                 "error": f"Razorpay {operation} timed out after {timeout:.1f}s",
+                "uncertain": operation == "create_booking_order",
             }
     @property
     def is_mock(self) -> bool:
@@ -148,6 +155,47 @@ class RazorpayService:
         except Exception as e:
             logger.error(f"Failed to create Razorpay order: {str(e)}")
             return {"success": False, "error": str(e)}
+
+    def find_booking_order(self, amount: int, currency: str, receipt: str) -> Dict:
+        """Read-only recovery; never create another order after an ambiguous POST."""
+        if not self.client or not receipt:
+            return {"success": False, "uncertain": True}
+        token = order_http_timeout_var.set((3.05, 8.0))
+        try:
+            result = self.client.order.all({"receipt": receipt[:40], "count": 100})
+            matches = [order for order in (result or {}).get("items", [])
+                       if order.get("receipt") == receipt[:40]]
+            if len(matches) != 1:
+                return {"success": False, "uncertain": True}
+            order = matches[0]
+            if (order.get("amount") != amount or order.get("currency") != currency
+                    or order.get("status") not in {"created", "attempted"}
+                    or order.get("amount_paid", 0) != 0 or not order.get("id")):
+                return {"success": False, "uncertain": True}
+            return {"success": True, "order": order, "recovered": True}
+        except Exception as error:
+            logger.warning("Booking order lookup failed for receipt %s: %s", receipt, type(error).__name__)
+            return {"success": False, "uncertain": True}
+        finally:
+            order_http_timeout_var.reset(token)
+
+    def create_booking_order(self, amount: int, currency: str = "INR", receipt: Optional[str] = None) -> Dict:
+        """One POST only, then receipt reconciliation if its outcome is unknown."""
+        token = order_http_timeout_var.set((3.05, 20.0))
+        try:
+            result = self.create_order(amount, currency, receipt)
+        finally:
+            order_http_timeout_var.reset(token)
+        if result.get("success") or self.is_mock or not self.client:
+            return result
+        # A gateway/server/network failure may have created an order already.
+        # Conservatively retain the booking even if lookup has not found it yet.
+        recovered = self.find_booking_order(amount, currency, receipt or "")
+        if recovered.get("success"):
+            logger.info("Recovered delayed Razorpay order for receipt %s", receipt)
+            return recovered
+        return {"success": False, "uncertain": True,
+                "error": "Payment gateway response is delayed. Please retry shortly; no payment is confirmed yet."}
 
     def fetch_order(self, order_id: str) -> Dict:
         """Fetch an order using the currently configured Razorpay account.
@@ -282,10 +330,12 @@ class RazorpayService:
         payment_id: str,
         amount: int,
         notes: Optional[Dict] = None,
+        idempotency_key: Optional[str] = None,
+        receipt: Optional[str] = None,
     ) -> Dict:
         """Initiate a refund against a payment. Falls back to deterministic mock in DEMO."""
         if self.is_mock:
-            refund_id = f"rfnd_mock_{uuid.uuid4().hex[:20]}"
+            refund_id = f"rfnd_mock_{hashlib.sha256(idempotency_key.encode()).hexdigest()[:20]}" if idempotency_key else f"rfnd_mock_{uuid.uuid4().hex[:20]}"
             logger.info(f"[MOCK] Razorpay refund created: {refund_id} for {payment_id} amount={amount}")
             return {
                 "success": True,
@@ -302,12 +352,23 @@ class RazorpayService:
             payload = {"amount": amount}
             if notes:
                 payload["notes"] = notes
-            refund = self.client.payment.refund(payment_id, payload)
+            if receipt:
+                payload['receipt'] = receipt
+            options = {'headers': {'X-Refund-Idempotency': idempotency_key}} if idempotency_key else {}
+            refund = self.client.payment.refund(payment_id, payload, **options)
             logger.info(f"Razorpay refund created: {refund.get('id')}")
             return {"success": True, "refund": refund}
         except Exception as e:
             logger.error(f"Razorpay refund failed: {str(e)}")
             return {"success": False, "error": str(e)}
+
+    def fetch_refund(self, refund_id: str) -> Dict:
+        if self.is_mock:
+            return {'success': False, 'error': 'Mock refunds complete synchronously; no provider fetch is available'}
+        try:
+            return {'success': True, 'refund': self.client.refund.fetch(refund_id)}
+        except Exception as exc:
+            return {'success': False, 'error': str(exc)}
 
     # --------------- Payouts (RazorpayX) ----------------
 
