@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../shared/units_review_card.dart';
 import 'package:provider/provider.dart';
 import '../../config.dart';
 import '../../providers/verification_provider.dart';
@@ -380,7 +381,7 @@ class _VerificationReportScreenState extends State<VerificationReportScreen> {
                   : 'Verification Report',
               style: const TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: AppTheme.charcoal),
             ),
             Text(
@@ -460,7 +461,7 @@ class _VerificationReportScreenState extends State<VerificationReportScreen> {
                           'PROPERTY SPECIFICATIONS & LISTING INFO',
                           style: TextStyle(
                               fontSize: 10,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.charcoalMuted,
                               letterSpacing: 0),
                         ),
@@ -503,6 +504,9 @@ class _VerificationReportScreenState extends State<VerificationReportScreen> {
                         _buildSpecsGrid(bhkType, category, areaSqft,
                             pricePerNight, propLoc),
 
+                        const SizedBox(height: 16),
+                        UnitsReviewCard.fromProperty(
+                            Map<String, dynamic>.from(prop as Map)),
                         const SizedBox(height: 16),
                         const Divider(color: Color(0xFFF2F2F2)),
                         const SizedBox(height: 8),
@@ -587,7 +591,7 @@ class _VerificationReportScreenState extends State<VerificationReportScreen> {
                     'VERIFICATION CHECKLIST AUDIT',
                     style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.charcoal,
                         letterSpacing: 0),
                   ),
@@ -792,7 +796,7 @@ class _VerificationReportScreenState extends State<VerificationReportScreen> {
                     'GEO-TAGGED EVIDENCE (${photos.length})',
                     style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.charcoal),
                   ),
                   const SizedBox(height: 12),

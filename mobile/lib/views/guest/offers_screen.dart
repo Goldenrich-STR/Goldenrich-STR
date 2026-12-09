@@ -22,7 +22,7 @@ class OffersScreen extends StatelessWidget {
         elevation: 0,
         title: Text(
           'Offers',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w900),
+          style: GoogleFonts.inter(fontWeight: FontWeight.w700),
         ),
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
@@ -51,9 +51,9 @@ class OffersScreen extends StatelessWidget {
                     Text(
                       'No live offers right now',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.playfairDisplay(
                         fontSize: 19,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.charcoal,
                       ),
                     ),
@@ -171,7 +171,7 @@ class _OfferPropertyCard extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 17,
                       height: 1.18,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       color: AppTheme.charcoal,
                     ),
                   ),
@@ -200,12 +200,12 @@ class _OfferPropertyCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '${CurrencyFormatter.format(property.customerDisplayPrice)}${property.pricingUnitSuffix}',
+                          '${CurrencyFormatter.whole(property.customerDisplayPrice)}${property.pricingUnitSuffix}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
                             fontSize: 16,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: AppTheme.primary,
                           ),
                         ),
@@ -218,7 +218,7 @@ class _OfferPropertyCard extends StatelessWidget {
                           property.rating!.toStringAsFixed(1),
                           style: GoogleFonts.inter(
                             fontSize: 13,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: AppTheme.charcoal,
                           ),
                         ),
@@ -233,7 +233,7 @@ class _OfferPropertyCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.charcoalMuted,
                       ),
                     ),
@@ -277,7 +277,7 @@ class _OfferBadge extends StatelessWidget {
             label.toUpperCase(),
             style: GoogleFonts.inter(
               fontSize: 11,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               color: Colors.white,
             ),
           ),

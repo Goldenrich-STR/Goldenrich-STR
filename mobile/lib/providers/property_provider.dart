@@ -1,8 +1,16 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/property_model.dart';
 import '../services/api_service.dart';
 
 class PropertyProvider with ChangeNotifier {
+  PropertyProvider() {
+    _restoreWishlist();
+  }
+
   final ApiService _apiService = ApiService();
   List<PropertyModel> _properties = [];
   List<PropertyModel> _landingResidential = [];
@@ -25,6 +33,30 @@ class PropertyProvider with ChangeNotifier {
   }) async {
     try {
       return await _fetchSearchList({'limit': limit});
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Live listings that match what a guest typed in the assistant.
+  Future<List<PropertyModel>> searchForAssistant(
+      Map<String, dynamic> query) async {
+    final list = await _fetchSearchList(query);
+    final max = query['max_price'];
+    if (max is num) {
+      return list.where((p) => p.customerDisplayPrice <= max).take(3).toList();
+    }
+    return list.take(3).toList();
+  }
+
+  /// Villas from 50,000 a night: the website's "X-Space Series".
+  Future<List<PropertyModel>> fetchSignatureProperties() async {
+    try {
+      return await _fetchSearchList({
+        'property_type': 'villa',
+        'min_price': 50000,
+        'limit': 10,
+      });
     } catch (_) {
       return [];
     }
@@ -66,9 +98,10 @@ class PropertyProvider with ChangeNotifier {
       for (final item in list) {
         try {
           if (item is Map) {
-            properties.add(
-              PropertyModel.fromJson(Map<String, dynamic>.from(item)),
-            );
+            final property =
+                PropertyModel.fromJson(Map<String, dynamic>.from(item));
+            properties.add(property);
+            _known[property.propertyId] = property;
           }
         } catch (_) {
           continue;
@@ -583,6 +616,18 @@ class PropertyProvider with ChangeNotifier {
     }
   }
 
+  Future<bool> syncExternalCalendar(String calendarId) async {
+    try {
+      final response = await _apiService.dio.post(
+          '/calendar/external-calendars/$calendarId/sync',
+          // The server downloads the other calendar before it answers.
+          options: Options(receiveTimeout: const Duration(minutes: 2)));
+      return response.statusCode == 200;
+    } catch (e) {
+      return false;
+    }
+  }
+
   Future<bool> removeExternalCalendar(String calendarId) async {
     _isLoading = true;
     notifyListeners();
@@ -621,8 +666,47 @@ class PropertyProvider with ChangeNotifier {
   }
 
   // --- WISHLIST MANAGEMENT ---
+  // Like the website: the saved property ids are kept on the device ("guest_wishlist").
+  static const _wishlistKey = 'guest_wishlist';
   final Set<String> _wishlistIds = {};
+  final Map<String, PropertyModel> _known = {};
   Set<String> get wishlistIds => _wishlistIds;
+
+  bool _wishlistRestored = false;
+  bool get wishlistRestored => _wishlistRestored;
+
+  Future<void> _restoreWishlist() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = jsonDecode(prefs.getString(_wishlistKey) ?? '[]');
+      if (saved is List) {
+        _wishlistIds.addAll(saved.map((e) => '$e').where((e) => e.isNotEmpty));
+        notifyListeners();
+        _wishlistRestored = true;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveWishlist() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_wishlistKey, jsonEncode(_wishlistIds.toList()));
+    } catch (_) {}
+  }
+
+  /// Fetches every saved property, whatever list was open when it was saved.
+  String _triedFor = '';
+  Future<void> refreshWishlist() async {
+    final missing =
+        _wishlistIds.where((id) => !_known.containsKey(id)).toList()..sort();
+    // one try per set of missing ids (a removed listing never appears)
+    if (missing.isEmpty || missing.join(',') == _triedFor) return;
+    _triedFor = missing.join(',');
+    try {
+      await _fetchSearchList({'limit': 1000});
+    } catch (_) {}
+    notifyListeners();
+  }
 
   bool isWishlisted(String propertyId) {
     return _wishlistIds.contains(propertyId);
@@ -631,6 +715,7 @@ class PropertyProvider with ChangeNotifier {
   void addWishlist(String propertyId) {
     if (propertyId.isEmpty || _wishlistIds.contains(propertyId)) return;
     _wishlistIds.add(propertyId);
+    _saveWishlist();
     notifyListeners();
   }
 
@@ -640,12 +725,12 @@ class PropertyProvider with ChangeNotifier {
     } else {
       _wishlistIds.add(propertyId);
     }
+    _saveWishlist();
     notifyListeners();
   }
 
-  List<PropertyModel> get wishlistProperties {
-    return _properties
-        .where((p) => _wishlistIds.contains(p.propertyId))
-        .toList();
-  }
+  List<PropertyModel> get wishlistProperties => [
+        for (final id in _wishlistIds)
+          if (_known[id] != null) _known[id]!,
+      ];
 }

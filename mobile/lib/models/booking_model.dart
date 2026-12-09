@@ -39,6 +39,14 @@ class BookingModel {
   final String? propertyCategory;
   final String? bookingMode;
   final String? approvalDeadlineAt;
+  final String? cancellationStatus;
+  final String? refundStatus;
+  final bool hasRefund;
+  final String? startTime; // hourly bookings only
+  final String? endTime;
+
+  /// The booking exactly as the server sent it (used for the invoice).
+  final Map<String, dynamic> raw;
 
   BookingModel({
     required this.bookingId,
@@ -78,7 +86,18 @@ class BookingModel {
     this.propertyCategory,
     this.bookingMode,
     this.approvalDeadlineAt,
+    this.cancellationStatus,
+    this.refundStatus,
+    this.hasRefund = false,
+    this.startTime,
+    this.endTime,
+    this.raw = const {},
   });
+
+  /// "10:00 - 13:00" for an hourly booking, otherwise empty.
+  String get hoursLabel => (startTime ?? '').isEmpty || (endTime ?? '').isEmpty
+      ? ''
+      : '$startTime - $endTime';
 
   BookingStatusUi get statusUi => BookingStatusMapper.fromRaw(
         bookingStatus: bookingStatus,
@@ -94,6 +113,7 @@ class BookingModel {
     final guestJson = json['guest'] as Map<String, dynamic>?;
 
     return BookingModel(
+      raw: json,
       bookingId: json['booking_id'] ?? '',
       propertyId: json['property_id'] ??
           (details != null ? details['property_id'] ?? '' : ''),
@@ -170,6 +190,11 @@ class BookingModel {
           (details != null ? details['booking_mode'] : null) ??
           (propJson != null ? propJson['booking_mode'] : null),
       approvalDeadlineAt: json['approval_deadline_at'],
+      cancellationStatus: json['cancellation_status'],
+      refundStatus: json['refund'] is Map ? json['refund']['status'] : null,
+      hasRefund: json['refund'] is Map,
+      startTime: json['start_time']?.toString(),
+      endTime: json['end_time']?.toString(),
     );
   }
 

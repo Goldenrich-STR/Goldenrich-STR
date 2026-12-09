@@ -97,7 +97,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           title: Text(
                             item['title'] ?? 'Notification',
                             style:
-                                GoogleFonts.inter(fontWeight: FontWeight.w800),
+                                GoogleFonts.inter(fontWeight: FontWeight.w600),
                           ),
                           subtitle: Padding(
                             padding: const EdgeInsets.only(top: 6),

@@ -329,7 +329,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final auth = Provider.of<AuthProvider>(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F4EF),
+      backgroundColor: const Color(0xFFF7F7F7),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -394,9 +394,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(width: 10),
                 RichText(
                   text: TextSpan(
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.playfairDisplay(
                       fontSize: 21,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       color: Colors.white,
                     ),
                     children: const [
@@ -435,11 +435,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
               children: [
                 Text(
                   'Book a Room.\nEnjoy a Villa',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.playfairDisplay(
                     color: Colors.white,
                     fontSize: 33,
                     height: 1.16,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
@@ -481,7 +481,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           style: GoogleFonts.inter(
                             color: Colors.white,
                             fontSize: 14,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                           children: const [
                             TextSpan(text: 'Rooms Starting at '),
@@ -724,7 +724,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Text('OR',
                     style: GoogleFonts.inter(
                         color: AppTheme.charcoalMuted,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         fontSize: 12)),
               ),
               const Expanded(child: Divider(color: AppTheme.border)),
@@ -741,7 +741,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   TextSpan(
                     text: 'Sign In',
                     style: TextStyle(
-                        color: Color(0xFF075EBD), fontWeight: FontWeight.w800),
+                        color: Color(0xFF075EBD), fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -760,14 +760,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
             style: GoogleFonts.inter(
                 color: const Color(0xFF075EBD),
                 fontSize: 15,
-                fontWeight: FontWeight.w800)),
+                fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         Text(title,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.playfairDisplay(
                 color: const Color(0xFF0A2A5A),
                 fontSize: 27,
                 height: 1.15,
-                fontWeight: FontWeight.w900)),
+                fontWeight: FontWeight.w600)),
         const SizedBox(height: 12),
         Container(width: 42, height: 2, color: const Color(0xFFEAB129)),
       ],
@@ -883,7 +883,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           : const Color(0xFF091B38),
                       fontSize: 13,
                       fontWeight:
-                          selected == null ? FontWeight.w600 : FontWeight.w800,
+                          selected == null ? FontWeight.w600 : FontWeight.w600,
                     ),
                   ),
                 ),
@@ -951,10 +951,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         Expanded(
                           child: Text(
                             title,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.playfairDisplay(
                               color: const Color(0xFF0A2A5A),
                               fontSize: 18,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -1019,7 +1019,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     code,
                                     style: GoogleFonts.inter(
                                       color: const Color(0xFF091B38),
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   subtitle: Text(
@@ -1118,7 +1118,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 style: GoogleFonts.inter(
                     color: selected ? Colors.white : const Color(0xFF075EBD),
                     fontSize: 14,
-                    fontWeight: FontWeight.w900)),
+                    fontWeight: FontWeight.w700)),
           ],
         ),
       ),
@@ -1146,7 +1146,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         children: [
           Text(text,
               style:
-                  GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w900)),
+                  GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(width: 14),
           const Icon(Icons.arrow_forward_rounded),
         ],
@@ -1180,21 +1180,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       recognizer: _termsRecognizer,
                       style: const TextStyle(
                           color: Color(0xFF075EBD),
-                          fontWeight: FontWeight.w800)),
+                          fontWeight: FontWeight.w600)),
                   const TextSpan(text: ', '),
                   TextSpan(
                       text: 'Privacy Policy',
                       recognizer: _privacyRecognizer,
                       style: const TextStyle(
                           color: Color(0xFF075EBD),
-                          fontWeight: FontWeight.w800)),
+                          fontWeight: FontWeight.w600)),
                   const TextSpan(text: ' and '),
                   TextSpan(
                       text: 'Check-in Instructions.',
                       recognizer: _checkinRecognizer,
                       style: const TextStyle(
                           color: Color(0xFF075EBD),
-                          fontWeight: FontWeight.w800)),
+                          fontWeight: FontWeight.w600)),
                 ],
               ),
             ),
@@ -1221,7 +1221,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return GoogleFonts.inter(
       color: const Color(0xFF111C33),
       fontSize: 13,
-      fontWeight: FontWeight.w900,
+      fontWeight: FontWeight.w700,
     );
   }
 }

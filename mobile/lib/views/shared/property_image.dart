@@ -43,6 +43,10 @@ class PropertyImage extends StatelessWidget {
     if (raw.startsWith('http://') || raw.startsWith('https://')) {
       return raw;
     }
+    // Website static files (e.g. /assets/hero/...) live on the website, not the API.
+    if (raw.startsWith('/assets/') || raw.startsWith('assets/')) {
+      return AppConfig.resolveWebAssetUrl(raw);
+    }
     return AppConfig.resolveImageUrl(raw);
   }
 

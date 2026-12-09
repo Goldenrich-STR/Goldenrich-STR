@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  static const Color background = Color(0xFFF6F0E8);
-  static const Color stone = Color(0xFFF2ECE4);
+  static const Color background = Color(0xFFFFFFFF);
+  static const Color stone = Color(0xFFF5F5F5);
   static const Color white = Color(0xFFFFFFFF);
   static const Color charcoal = Color(0xFF1D1C1A);
   static const Color charcoalLight = Color(0xFF4C4841);
   static const Color charcoalMuted = Color(0xFF766F66);
-  static const Color primary = Color(0xFFE0A51B);
-  static const Color primaryHover = Color(0xFFC28A11);
+  static const Color primary = Color(0xFF1B1924);
+  static const Color primaryHover = Color(0xFF2E2B38);
   static const Color secondary = Color(0xFF23211D);
-  static const Color border = Color(0xFFE6DDD2);
+  static const Color border = Color(0xFFE6E6E6);
   static const Color terracotta = Color(0xFFC56A46);
   static const Color sage = Color(0xFF6F7F66);
-  static const Color sand = Color(0xFFF3ECE3);
+  static const Color sand = Color(0xFFF5F5F5);
 
   static ThemeData get lightTheme {
     final baseTextTheme = GoogleFonts.interTextTheme();
@@ -32,39 +32,39 @@ class AppTheme {
       scaffoldBackgroundColor: background,
       dividerColor: border,
       textTheme: baseTextTheme.copyWith(
-        displayLarge: GoogleFonts.inter(
+        displayLarge: GoogleFonts.playfairDisplay(
           fontSize: 28,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: charcoal,
           letterSpacing: 0,
         ),
-        displayMedium: GoogleFonts.inter(
+        displayMedium: GoogleFonts.playfairDisplay(
           fontSize: 24,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: charcoal,
           letterSpacing: 0,
         ),
-        displaySmall: GoogleFonts.inter(
+        displaySmall: GoogleFonts.playfairDisplay(
           fontSize: 22,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: charcoal,
           letterSpacing: 0,
         ),
-        headlineLarge: GoogleFonts.inter(
+        headlineLarge: GoogleFonts.playfairDisplay(
           fontSize: 24,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: charcoal,
           letterSpacing: 0,
         ),
-        headlineMedium: GoogleFonts.inter(
+        headlineMedium: GoogleFonts.playfairDisplay(
           fontSize: 22,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: charcoal,
           letterSpacing: 0,
         ),
-        headlineSmall: GoogleFonts.inter(
+        headlineSmall: GoogleFonts.playfairDisplay(
           fontSize: 20,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: charcoal,
           letterSpacing: 0,
         ),

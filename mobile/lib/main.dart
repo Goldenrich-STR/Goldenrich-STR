@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -97,6 +98,15 @@ class _ResponsiveAppShell extends StatelessWidget {
 
 class _MobileScrollBehavior extends ScrollBehavior {
   const _MobileScrollBehavior();
+
+  // Let mouse / trackpad / stylus drag-scroll too (needed when running on web).
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+      };
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) {

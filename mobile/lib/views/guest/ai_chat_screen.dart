@@ -645,7 +645,7 @@ class _AIChatScreenState extends State<AIChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F4EE),
+      backgroundColor: const Color(0xFFF7F7F7),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -673,7 +673,7 @@ class _AIChatScreenState extends State<AIChatScreen> {
                   'X-Space360 Helpdesk',
                   style: GoogleFonts.inter(
                     fontSize: 16,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: AppTheme.charcoal,
                   ),
                 ),
@@ -844,7 +844,7 @@ class _AIChatScreenState extends State<AIChatScreen> {
                         color: AppTheme.charcoalMuted,
                       ),
                       filled: true,
-                      fillColor: const Color(0xFFF7F4EE),
+                      fillColor: const Color(0xFFF7F7F7),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 14,

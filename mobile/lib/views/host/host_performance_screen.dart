@@ -99,7 +99,7 @@ class _HostPerformanceScreenState extends State<HostPerformanceScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F4EE),
+      backgroundColor: const Color(0xFFF7F7F7),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -107,7 +107,7 @@ class _HostPerformanceScreenState extends State<HostPerformanceScreen> {
           'Host Performance',
           style: GoogleFonts.inter(
             color: AppTheme.charcoal,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -235,7 +235,7 @@ class _HostPerformanceScreenState extends State<HostPerformanceScreen> {
                                             review['guest'] ?? '',
                                             style: GoogleFonts.inter(
                                               fontSize: 14,
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w600,
                                               color: AppTheme.charcoal,
                                             ),
                                           ),
@@ -311,7 +311,7 @@ class _MetricCard extends StatelessWidget {
             value,
             style: GoogleFonts.inter(
               fontSize: 20,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: AppTheme.charcoal,
             ),
           ),
@@ -351,7 +351,7 @@ class _SummaryBlock extends StatelessWidget {
             title,
             style: GoogleFonts.inter(
               fontSize: 18,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: AppTheme.charcoal,
             ),
           ),
@@ -391,7 +391,7 @@ class _SummaryRow extends StatelessWidget {
             value,
             style: GoogleFonts.inter(
               fontSize: 14,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: AppTheme.charcoal,
             ),
           ),

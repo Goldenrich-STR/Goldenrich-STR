@@ -36,8 +36,10 @@ class BookingProvider with ChangeNotifier {
     _lastError = null;
     notifyListeners();
     try {
-      final response =
-          await _apiService.dio.post('/bookings/quote', data: data);
+      final response = await _apiService.dio.post(
+        '/bookings/quote',
+        data: data,
+      );
       if (response.statusCode == 200) {
         return Map<String, dynamic>.from(response.data);
       }
@@ -76,8 +78,10 @@ class BookingProvider with ChangeNotifier {
     _lastError = null;
     notifyListeners();
     try {
-      final response =
-          await _apiService.dio.post('/bookings/confirm-payment', data: data);
+      final response = await _apiService.dio.post(
+        '/bookings/confirm-payment',
+        data: data,
+      );
       return response.statusCode == 200;
     } catch (e) {
       _lastError = _extractError(e);
@@ -93,8 +97,9 @@ class BookingProvider with ChangeNotifier {
     _lastError = null;
     notifyListeners();
     try {
-      final response =
-          await _apiService.dio.get('/bookings/$bookingId/payment-status');
+      final response = await _apiService.dio.get(
+        '/bookings/$bookingId/payment-status',
+      );
       if (response.statusCode == 200) {
         return Map<String, dynamic>.from(response.data);
       }
@@ -113,8 +118,9 @@ class BookingProvider with ChangeNotifier {
     _lastError = null;
     notifyListeners();
     try {
-      final response =
-          await _apiService.dio.post('/bookings/$bookingId/retry-payment');
+      final response = await _apiService.dio.post(
+        '/bookings/$bookingId/retry-payment',
+      );
       if (response.statusCode == 200) {
         return Map<String, dynamic>.from(response.data);
       }
@@ -129,13 +135,15 @@ class BookingProvider with ChangeNotifier {
   }
 
   Future<Map<String, dynamic>?> createRemainingPaymentOrder(
-      String bookingId) async {
+    String bookingId,
+  ) async {
     _isLoading = true;
     _lastError = null;
     notifyListeners();
     try {
-      final response =
-          await _apiService.dio.post('/bookings/$bookingId/remaining-payment');
+      final response = await _apiService.dio.post(
+        '/bookings/$bookingId/remaining-payment',
+      );
       if (response.statusCode == 200) {
         return Map<String, dynamic>.from(response.data);
       }
@@ -154,10 +162,10 @@ class BookingProvider with ChangeNotifier {
     _lastError = null;
     notifyListeners();
     try {
-      final response = await _apiService.dio
-          .post('/bookings/$bookingId/apply-coupon', data: {
-        'coupon_code': couponCode,
-      });
+      final response = await _apiService.dio.post(
+        '/bookings/$bookingId/apply-coupon',
+        data: {'coupon_code': couponCode},
+      );
       if (response.statusCode == 200) {
         final data = response.data;
         if (_currentBooking != null &&
@@ -168,7 +176,8 @@ class BookingProvider with ChangeNotifier {
             guestId: _currentBooking!.guestId,
             checkInDate: _currentBooking!.checkInDate,
             checkOutDate: _currentBooking!.checkOutDate,
-            totalAmount: (data['new_total'] as num?)?.toDouble() ??
+            totalAmount:
+                (data['new_total'] as num?)?.toDouble() ??
                 _currentBooking!.totalAmount,
             baseAmount: _currentBooking!.baseAmount,
             paidAmount: _currentBooking!.paidAmount,
@@ -176,7 +185,8 @@ class BookingProvider with ChangeNotifier {
             paymentPercent: _currentBooking!.paymentPercent,
             platformFee: _currentBooking!.platformFee,
             kycVerificationFee: _currentBooking!.kycVerificationFee,
-            discountAmount: (data['discount_amount'] as num?)?.toDouble() ??
+            discountAmount:
+                (data['discount_amount'] as num?)?.toDouble() ??
                 _currentBooking!.discountAmount,
             bookingStatus: _currentBooking!.bookingStatus,
             paymentStatus: _currentBooking!.paymentStatus,
@@ -186,7 +196,8 @@ class BookingProvider with ChangeNotifier {
             razorpayOrderId:
                 data['razorpay_order_id'] ?? _currentBooking!.razorpayOrderId,
             razorpayKeyId: _currentBooking!.razorpayKeyId,
-            razorpayAmount: (data['amount'] as num?)?.toInt() ??
+            razorpayAmount:
+                (data['amount'] as num?)?.toInt() ??
                 _currentBooking!.razorpayAmount,
             currency: data['currency'] ?? _currentBooking!.currency,
             couponCode: data['coupon_code'] ?? _currentBooking!.couponCode,
@@ -228,8 +239,9 @@ class BookingProvider with ChangeNotifier {
         final List<dynamic> list = response.data is Map
             ? (response.data['bookings'] ?? [])
             : (response.data ?? []);
-        _guestBookings =
-            list.map((item) => BookingModel.fromJson(item)).toList();
+        _guestBookings = list
+            .map((item) => BookingModel.fromJson(item))
+            .toList();
       }
     } catch (e) {
       _guestBookings = [];
@@ -248,8 +260,9 @@ class BookingProvider with ChangeNotifier {
         final List<dynamic> list = response.data is Map
             ? (response.data['bookings'] ?? [])
             : (response.data ?? []);
-        _hostBookings =
-            list.map((item) => BookingModel.fromJson(item)).toList();
+        _hostBookings = list
+            .map((item) => BookingModel.fromJson(item))
+            .toList();
       }
     } catch (e) {
       _hostBookings = [];
@@ -264,8 +277,9 @@ class BookingProvider with ChangeNotifier {
     _lastError = null;
     notifyListeners();
     try {
-      final response =
-          await _apiService.dio.post('/bookings/$bookingId/approve');
+      final response = await _apiService.dio.post(
+        '/bookings/$bookingId/approve',
+      );
       if (response.statusCode == 200) {
         await getHostBookings();
         return true;
@@ -303,18 +317,45 @@ class BookingProvider with ChangeNotifier {
     }
   }
 
-  Future<bool> cancelBooking(String bookingId) async {
+  Future<Map<String, dynamic>> cancellationPreview(String bookingId) async {
+    try {
+      final response = await _apiService.dio.get(
+        '/bookings/$bookingId/cancellation-preview',
+      );
+      return Map<String, dynamic>.from(response.data);
+    } catch (e) {
+      throw _extractError(e);
+    }
+  }
+
+  /// Guest cancellation request; an admin confirms it later.
+  Future<bool> cancelBooking(String bookingId, String reason) =>
+      _postReason('/bookings/$bookingId/cancel', reason, getGuestBookings);
+
+  Future<bool> hostCancelBooking(String bookingId, String reason) =>
+      _postReason('/bookings/$bookingId/host-cancel', reason, getHostBookings);
+
+  Future<bool> requestRefundReview(String bookingId, String reason) =>
+      _postReason(
+        '/bookings/$bookingId/refund-review',
+        reason,
+        getGuestBookings,
+      );
+
+  Future<bool> _postReason(
+    String path,
+    String reason,
+    Future<void> Function() refresh,
+  ) async {
     _isLoading = true;
+    _lastError = null;
     notifyListeners();
     try {
-      final response =
-          await _apiService.dio.post('/bookings/$bookingId/cancel');
-      if (response.statusCode == 200) {
-        await getGuestBookings();
-        return true;
-      }
-      return false;
+      await _apiService.dio.post(path, data: {'reason': reason});
+      await refresh();
+      return true;
     } catch (e) {
+      _lastError = _extractError(e);
       return false;
     } finally {
       _isLoading = false;

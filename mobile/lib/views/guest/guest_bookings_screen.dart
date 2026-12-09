@@ -1,3 +1,4 @@
+import '../../utils/booking_invoice.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -7,10 +8,13 @@ import '../../models/booking_model.dart';
 import '../../providers/booking_provider.dart';
 import '../../providers/ai_call_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/api_service.dart';
 import '../../theme.dart';
 import '../../utils/currency_formatter.dart';
+import '../shared/cancellation_dialogs.dart';
 import '../shared/property_image.dart';
 import 'ai_call_log_dialog.dart';
+import 'write_review_sheet.dart';
 
 class GuestBookingsScreen extends StatefulWidget {
   const GuestBookingsScreen({super.key});
@@ -31,9 +35,12 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
     super.initState();
     _razorpay = Razorpay();
     _razorpay.on(
-        Razorpay.EVENT_PAYMENT_SUCCESS, _handleRemainingPaymentSuccess);
+      Razorpay.EVENT_PAYMENT_SUCCESS,
+      _handleRemainingPaymentSuccess,
+    );
     _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handleRemainingPaymentError);
     _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
+    _loadReviewed();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<BookingProvider>(context, listen: false).getGuestBookings();
       Provider.of<AICallProvider>(context, listen: false).getMyCalls();
@@ -82,8 +89,9 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
     if (order == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content:
-              Text(provider.lastError ?? 'Unable to start remaining payment.'),
+          content: Text(
+            provider.lastError ?? 'Unable to start remaining payment.',
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -103,7 +111,8 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
     if (orderId.isEmpty || keyId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Payment gateway is temporarily unavailable.')),
+          content: Text('Payment gateway is temporarily unavailable.'),
+        ),
       );
       return;
     }
@@ -133,13 +142,15 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Unable to open secure payment. Please try again.')),
+          content: Text('Unable to open secure payment. Please try again.'),
+        ),
       );
     }
   }
 
   Future<void> _handleRemainingPaymentSuccess(
-      PaymentSuccessResponse response) async {
+    PaymentSuccessResponse response,
+  ) async {
     final booking = _remainingPaymentBooking;
     final orderId = response.orderId ?? _remainingPaymentOrderId;
     if (booking == null || orderId == null || orderId.isEmpty) return;
@@ -156,9 +167,11 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(ok
-            ? 'Remaining payment completed successfully.'
-            : provider.lastError ?? 'Payment verification is pending.'),
+        content: Text(
+          ok
+              ? 'Remaining payment completed successfully.'
+              : provider.lastError ?? 'Payment verification is pending.',
+        ),
         backgroundColor: ok ? Colors.green.shade700 : AppTheme.primary,
       ),
     );
@@ -170,9 +183,11 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(response.message?.isNotEmpty == true
-            ? response.message!
-            : 'Remaining payment was not completed.'),
+        content: Text(
+          response.message?.isNotEmpty == true
+              ? response.message!
+              : 'Remaining payment was not completed.',
+        ),
         backgroundColor: Colors.red.shade700,
       ),
     );
@@ -182,13 +197,18 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-            'External wallet selected: ${response.walletName ?? 'wallet'}'),
+          'External wallet selected: ${response.walletName ?? 'wallet'}',
+        ),
       ),
     );
   }
 
   Widget _buildTabButton(
-      String label, int count, bool isActive, VoidCallback onTap) {
+    String label,
+    int count,
+    bool isActive,
+    VoidCallback onTap,
+  ) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -207,7 +227,7 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
               label,
               style: GoogleFonts.inter(
                 fontSize: 12,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: isActive ? AppTheme.primary : AppTheme.charcoalLight,
                 letterSpacing: 0,
               ),
@@ -225,12 +245,65 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
                 '$count',
                 style: GoogleFonts.inter(
                   fontSize: 10,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: isActive ? AppTheme.primary : AppTheme.charcoalLight,
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Set<String> _reviewedIds = {};
+
+  Future<void> _loadReviewed() async {
+    try {
+      final response = await ApiService().dio.get('/guest/my-reviews');
+      final rows = response.data['reviews'] as List? ?? const [];
+      if (!mounted) return;
+      setState(() => _reviewedIds =
+          rows.map((r) => '${(r as Map)['booking_id']}').toSet());
+    } catch (_) {
+      // Non-blocking: the button simply stays visible.
+    }
+  }
+
+  Future<void> _cancel(BookingModel booking) async {
+    final reason = await askGuestCancellation(context, booking.bookingId);
+    if (reason == null || !mounted) return;
+    final provider = context.read<BookingProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await provider.cancelBooking(booking.bookingId, reason);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Cancellation requested. X-Space360 will confirm within 24-48 working hours.'
+              : provider.lastError ?? 'Failed to request cancellation',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _reviewRefund(BookingModel booking) async {
+    final reason = await askReason(
+      context,
+      title: 'Refund review',
+      message:
+          'Explain why you want this refund decision reviewed (within 7 days of cancellation).',
+    );
+    if (reason == null || !mounted) return;
+    final provider = context.read<BookingProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await provider.requestRefundReview(booking.bookingId, reason);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Refund review requested.'
+              : provider.lastError ?? 'Could not request refund review',
         ),
       ),
     );
@@ -274,16 +347,16 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
     final listToDisplay = _activeTab == 'upcoming'
         ? upcoming
         : _activeTab == 'past'
-            ? past
-            : cancelled;
+        ? past
+        : cancelled;
 
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: Text(
           'My Bookings',
-          style: GoogleFonts.inter(
-            fontWeight: FontWeight.w800,
+          style: GoogleFonts.playfairDisplay(
+            fontWeight: FontWeight.w600,
             fontSize: 24,
             color: AppTheme.primary,
           ),
@@ -295,24 +368,32 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
           preferredSize: const Size.fromHeight(48),
           child: Container(
             decoration: const BoxDecoration(
-              border:
-                  Border(bottom: BorderSide(color: AppTheme.border, width: 1)),
+              border: Border(
+                bottom: BorderSide(color: AppTheme.border, width: 1),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildTabButton(
-                    'UPCOMING', upcoming.length, _activeTab == 'upcoming', () {
-                  setState(() => _activeTab = 'upcoming');
-                }),
+                  'UPCOMING',
+                  upcoming.length,
+                  _activeTab == 'upcoming',
+                  () {
+                    setState(() => _activeTab = 'upcoming');
+                  },
+                ),
                 _buildTabButton('PAST', past.length, _activeTab == 'past', () {
                   setState(() => _activeTab = 'past');
                 }),
                 _buildTabButton(
-                    'CANCELLED', cancelled.length, _activeTab == 'cancelled',
-                    () {
-                  setState(() => _activeTab = 'cancelled');
-                }),
+                  'CANCELLED',
+                  cancelled.length,
+                  _activeTab == 'cancelled',
+                  () {
+                    setState(() => _activeTab = 'cancelled');
+                  },
+                ),
               ],
             ),
           ),
@@ -320,401 +401,451 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
       ),
       body: bookingProvider.isLoading || aiCallProvider.isLoading
           ? const Center(
-              child: CircularProgressIndicator(color: AppTheme.primary))
+              child: CircularProgressIndicator(color: AppTheme.primary),
+            )
           : listToDisplay.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.bookmark_outline,
-                          size: 48, color: AppTheme.charcoalMuted),
-                      const SizedBox(height: 12),
-                      Text(
-                        'You have no bookings yet.',
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          color: AppTheme.charcoalMuted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.bookmark_outline,
+                    size: 48,
+                    color: AppTheme.charcoalMuted,
                   ),
-                )
-              : ListView.builder(
-                  itemCount: listToDisplay.length,
-                  padding: const EdgeInsets.all(16.0),
-                  itemBuilder: (context, index) {
-                    final bk = listToDisplay[index];
-                    final statusUi = bk.statusUi;
+                  const SizedBox(height: 12),
+                  Text(
+                    'You have no bookings yet.',
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      color: AppTheme.charcoalMuted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : ListView.builder(
+              itemCount: listToDisplay.length,
+              padding: const EdgeInsets.all(16.0),
+              itemBuilder: (context, index) {
+                final bk = listToDisplay[index];
+                final statusUi = bk.statusUi;
 
-                    // Match AI Calls
-                    final matchingCall = aiCallProvider.myCalls.firstWhere(
-                      (c) => c['booking_id'] == bk.bookingId,
-                      orElse: () => null,
-                    );
+                // Match AI Calls
+                final matchingCall = aiCallProvider.myCalls.firstWhere(
+                  (c) => c['booking_id'] == bk.bookingId,
+                  orElse: () => null,
+                );
 
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 16.0),
-                      elevation: 0,
-                      color: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side:
-                            const BorderSide(color: AppTheme.border, width: 1),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 16.0),
+                  elevation: 0,
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: const BorderSide(color: AppTheme.border, width: 1),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // TOP SECTION: Image & Main Details
+                        Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // TOP SECTION: Image & Main Details
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Property Image
-                                PropertyImage(
-                                  imageUrl: (bk.propertyImages != null &&
-                                          bk.propertyImages!.isNotEmpty)
-                                      ? bk.propertyImages![0]
-                                      : null,
-                                  width: 100,
-                                  height: 100,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                const SizedBox(width: 16),
+                            // Property Image
+                            PropertyImage(
+                              imageUrl:
+                                  (bk.propertyImages != null &&
+                                      bk.propertyImages!.isNotEmpty)
+                                  ? bk.propertyImages![0]
+                                  : null,
+                              width: 100,
+                              height: 100,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            const SizedBox(width: 16),
 
-                                // Text Details
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                            // Text Details
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Location Tag & Status Badge
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
-                                      // Location Tag & Status Badge
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              (bk.propertyCity != null &&
-                                                      bk.propertyState != null)
-                                                  ? '${bk.propertyCity!.toUpperCase()}, ${bk.propertyState!.toUpperCase()}'
-                                                  : (bk.propertyCategory ??
-                                                          'STAY')
-                                                      .toUpperCase(),
-                                              style: TextStyle(
-                                                fontSize: 9,
-                                                fontWeight: FontWeight.w800,
-                                                color: Colors.orange.shade800,
-                                                letterSpacing: 0,
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
+                                      Expanded(
+                                        child: Text(
+                                          (bk.propertyCity != null &&
+                                                  bk.propertyState != null)
+                                              ? '${bk.propertyCity!.toUpperCase()}, ${bk.propertyState!.toUpperCase()}'
+                                              : (bk.propertyCategory ?? 'STAY')
+                                                    .toUpperCase(),
+                                          style: TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.orange.shade800,
+                                            letterSpacing: 0,
                                           ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 8, vertical: 4),
-                                            decoration: BoxDecoration(
-                                              color: statusUi.color
-                                                  .withValues(alpha: 0.10),
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                              border: Border.all(
-                                                color: statusUi.color
-                                                    .withValues(alpha: 0.35),
-                                                width: 0.5,
-                                              ),
-                                            ),
-                                            child: Text(
-                                              statusUi.label,
-                                              style: TextStyle(
-                                                color: statusUi.color,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 8,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 6),
-
-                                      // Property Title
-                                      Text(
-                                        bk.propertyTitle ?? 'Property Rental',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppTheme.charcoal,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(height: 8),
-                                      _bookingModeChip(bk),
-                                      const SizedBox(height: 8),
-
-                                      // Dates & Guest Count
-                                      Row(
-                                        children: [
-                                          const Icon(
-                                              Icons.calendar_today_outlined,
-                                              size: 12,
-                                              color: AppTheme.charcoalLight),
-                                          const SizedBox(width: 6),
-                                          Expanded(
-                                            child: Text(
-                                              '${bk.checkInDate} - ${bk.checkOutDate}  |  ${bk.numberOfGuests} Guest${bk.numberOfGuests > 1 ? 's' : ''}',
-                                              style: GoogleFonts.inter(
-                                                fontSize: 11,
-                                                color: AppTheme.charcoalLight,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-
-                                      // Booking ID
-                                      Text(
-                                        'BOOKING ID: ${bk.bookingId}',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 9,
-                                          color: AppTheme.charcoalMuted,
-                                          fontWeight: FontWeight.w600,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                      const SizedBox(height: 6),
-
-                                      // Booked On Badge
-                                      if (bk.createdAt.isNotEmpty) ...[
-                                        Builder(builder: (context) {
-                                          String formattedBookedOn = '';
-                                          try {
-                                            final parsedDate =
-                                                DateTime.parse(bk.createdAt)
-                                                    .toLocal();
-                                            formattedBookedOn = DateFormat(
-                                                    'dd MMM yyyy, hh:mm a')
-                                                .format(parsedDate);
-                                          } catch (_) {
-                                            formattedBookedOn = bk.createdAt;
-                                          }
-                                          return Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 6, vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: Colors.red.shade50
-                                                  .withValues(alpha: 0.5),
-                                              borderRadius:
-                                                  BorderRadius.circular(4),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: statusUi.color.withValues(
+                                            alpha: 0.10,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                          border: Border.all(
+                                            color: statusUi.color.withValues(
+                                              alpha: 0.35,
                                             ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(Icons.access_time,
-                                                    size: 10,
-                                                    color: Colors.red.shade700),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  'BOOKED ON: $formattedBookedOn',
-                                                  style: TextStyle(
-                                                    fontSize: 8,
-                                                    color: Colors.red.shade700,
-                                                    fontWeight: FontWeight.w800,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          );
-                                        }),
-                                      ],
+                                            width: 0.5,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          statusUi.label,
+                                          style: TextStyle(
+                                            color: statusUi.color,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 8,
+                                          ),
+                                        ),
+                                      ),
                                     ],
                                   ),
-                                ),
-                              ],
-                            ),
+                                  const SizedBox(height: 6),
 
-                            // AI Voice Call Log Button
-                            if (matchingCall != null) ...[
-                              const SizedBox(height: 12),
-                              SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton.icon(
-                                  onPressed: () {
-                                    showDialog(
-                                      context: context,
-                                      builder: (context) => AICallLogDialog(
-                                          call: Map<String, dynamic>.from(
-                                              matchingCall)),
-                                    );
-                                  },
-                                  icon: const Icon(Icons.phone_in_talk,
-                                      size: 14, color: Colors.green),
-                                  label: const Text(
-                                    'AI VOICE CALL LOG 📞',
-                                    style: TextStyle(
-                                        color: Colors.green,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 11),
+                                  // Property Title
+                                  Text(
+                                    bk.propertyTitle ?? 'Property Rental',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.charcoal,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  style: OutlinedButton.styleFrom(
-                                    side: BorderSide(
-                                        color: Colors.green.shade200),
-                                    backgroundColor: Colors.green.shade50
-                                        .withValues(alpha: 0.3),
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 10),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
+                                  const SizedBox(height: 8),
+                                  _bookingModeChip(bk),
+                                  const SizedBox(height: 8),
+
+                                  // Dates & Guest Count
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.calendar_today_outlined,
+                                        size: 12,
+                                        color: AppTheme.charcoalLight,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          '${bk.checkInDate} - ${bk.checkOutDate}${bk.hoursLabel.isEmpty ? '' : ', ${bk.hoursLabel}'}  |  ${bk.numberOfGuests} Guest${bk.numberOfGuests > 1 ? 's' : ''}',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 11,
+                                            color: AppTheme.charcoalLight,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+
+                                  // Booking ID
+                                  Text(
+                                    'BOOKING ID: ${bk.bookingId}',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 9,
+                                      color: AppTheme.charcoalMuted,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                ),
-                              ),
-                            ],
+                                  const SizedBox(height: 6),
 
-                            if (_hasPendingBalance(bk)) ...[
-                              const SizedBox(height: 12),
-                              _AdvancePaymentPanel(
-                                paidAmount: _displayPaidAmount(bk),
-                                remainingAmount: _displayRemainingAmount(bk),
-                                totalAmount: bk.totalAmount,
-                                paymentPercent: _displayPaymentPercent(bk),
-                                onPayRemaining: () => _payRemaining(bk),
-                                isLoading: _openingRemainingPayment,
-                              ),
-                            ],
-
-                            const SizedBox(height: 12),
-                            const Divider(color: AppTheme.border, height: 1),
-                            const SizedBox(height: 12),
-
-                            // BOTTOM SECTION: Price & Action Buttons
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                // Price Details
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'TOTAL PAID',
-                                      style: GoogleFonts.inter(
-                                        fontSize: 9,
-                                        color: AppTheme.charcoalMuted,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      CurrencyFormatter.format(
-                                          _displayPaidAmount(bk)),
-                                      style: GoogleFonts.inter(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppTheme.charcoal,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-
-                                // Buttons Row
-                                Row(
-                                  children: [
-                                    // View Details Button
-                                    TextButton(
-                                      onPressed: () {
-                                        showDialog(
-                                          context: context,
-                                          builder: (context) =>
-                                              _BookingDetailsDialog(
-                                            booking: bk,
+                                  // Booked On Badge
+                                  if (bk.createdAt.isNotEmpty) ...[
+                                    Builder(
+                                      builder: (context) {
+                                        String formattedBookedOn = '';
+                                        try {
+                                          final parsedDate = DateTime.parse(
+                                            bk.createdAt,
+                                          ).toLocal();
+                                          formattedBookedOn = DateFormat(
+                                            'dd MMM yyyy, hh:mm a',
+                                          ).format(parsedDate);
+                                        } catch (_) {
+                                          formattedBookedOn = bk.createdAt;
+                                        }
+                                        return Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.red.shade50
+                                                .withValues(alpha: 0.5),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.access_time,
+                                                size: 10,
+                                                color: Colors.red.shade700,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                'BOOKED ON: $formattedBookedOn',
+                                                style: TextStyle(
+                                                  fontSize: 8,
+                                                  color: Colors.red.shade700,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         );
                                       },
-                                      child: Text(
-                                        'VIEW DETAILS',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppTheme.charcoalLight,
-                                        ),
-                                      ),
                                     ),
-
-                                    // Cancel Button
-                                    if (!bk.statusUi.isCancelledGroup) ...[
-                                      const SizedBox(width: 8),
-                                      TextButton(
-                                        onPressed: () async {
-                                          // Confirm cancel
-                                          final confirm =
-                                              await showDialog<bool>(
-                                            context: context,
-                                            builder: (context) => AlertDialog(
-                                              title:
-                                                  const Text('Cancel Booking?'),
-                                              content: const Text(
-                                                  'Are you sure you want to cancel this booking?'),
-                                              actions: [
-                                                TextButton(
-                                                    onPressed: () =>
-                                                        Navigator.pop(
-                                                            context, false),
-                                                    child: const Text('No')),
-                                                TextButton(
-                                                    onPressed: () =>
-                                                        Navigator.pop(
-                                                            context, true),
-                                                    child: const Text(
-                                                        'Yes, Cancel',
-                                                        style: TextStyle(
-                                                            color:
-                                                                Colors.red))),
-                                              ],
-                                            ),
-                                          );
-
-                                          if (confirm == true &&
-                                              context.mounted) {
-                                            final success = await Provider.of<
-                                                        BookingProvider>(
-                                                    context,
-                                                    listen: false)
-                                                .cancelBooking(bk.bookingId);
-                                            if (success && context.mounted) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(
-                                                const SnackBar(
-                                                    content: Text(
-                                                        'Booking Cancelled successfully.')),
-                                              );
-                                            }
-                                          }
-                                        },
-                                        child: Text(
-                                          'CANCEL',
-                                          style: GoogleFonts.inter(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w800,
-                                            color: Colors.red.shade700,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
                                   ],
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                    );
-                  },
-                ),
+
+                        // AI Voice Call Log Button
+                        if (matchingCall != null) ...[
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                showDialog(
+                                  context: context,
+                                  builder: (context) => AICallLogDialog(
+                                    call: Map<String, dynamic>.from(
+                                      matchingCall,
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.phone_in_talk,
+                                size: 14,
+                                color: Colors.green,
+                              ),
+                              label: const Text(
+                                'AI VOICE CALL LOG 📞',
+                                style: TextStyle(
+                                  color: Colors.green,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(color: Colors.green.shade200),
+                                backgroundColor: Colors.green.shade50
+                                    .withValues(alpha: 0.3),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+
+                        if (_hasPendingBalance(bk)) ...[
+                          const SizedBox(height: 12),
+                          _AdvancePaymentPanel(
+                            paidAmount: _displayPaidAmount(bk),
+                            remainingAmount: _displayRemainingAmount(bk),
+                            totalAmount: bk.totalAmount,
+                            paymentPercent: _displayPaymentPercent(bk),
+                            onPayRemaining: () => _payRemaining(bk),
+                            isLoading: _openingRemainingPayment,
+                          ),
+                        ],
+
+                        const SizedBox(height: 12),
+                        const Divider(color: AppTheme.border, height: 1),
+                        const SizedBox(height: 12),
+
+                        // BOTTOM SECTION: Price & Action Buttons
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            // Price Details
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'TOTAL PAID',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 9,
+                                    color: AppTheme.charcoalMuted,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  CurrencyFormatter.whole(
+                                    _displayPaidAmount(bk),
+                                  ),
+                                  style: GoogleFonts.inter(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.charcoal,
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            // Buttons Row
+                            Row(
+                              children: [
+                                // Invoice (same condition as the website)
+                if ((bk.paymentStatus ?? '').toLowerCase() == 'paid' ||
+                    bk.bookingStatus.toLowerCase() == 'confirmed' ||
+                    bk.lifecycleStatus == 'completed')
+                  TextButton.icon(
+                    onPressed: () async {
+                      try {
+                        await BookingInvoice.share(bk.raw);
+                      } catch (_) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text('Could not create the invoice. Please try again.')),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.description_outlined, size: 16),
+                    label: Text(
+                      'INVOICE',
+                      style: GoogleFonts.inter(
+                          fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    style: TextButton.styleFrom(
+                        foregroundColor: AppTheme.primary),
+                  ),
+
+                // View Details Button
+                                TextButton(
+                                  onPressed: () {
+                                    showDialog(
+                                      context: context,
+                                      builder: (context) =>
+                                          _BookingDetailsDialog(booking: bk),
+                                    );
+                                  },
+                                  child: Text(
+                                    'VIEW DETAILS',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.charcoalLight,
+                                    ),
+                                  ),
+                                ),
+
+                                if (!_reviewedIds.contains(bk.bookingId) &&
+                                    !bk.statusUi.isCancelledGroup &&
+                                    (DateTime.tryParse(
+                                          bk.checkOutDate,
+                                        )?.isBefore(DateTime.now()) ??
+                                        false))
+                                  TextButton(
+                                    onPressed: () async {
+                                      await showWriteReviewSheet(
+                                          context,
+                                          bk.bookingId,
+                                          bk.propertyTitle ?? 'Your stay');
+                                      await _loadReviewed();
+                                    },
+                                    child: Text(
+                                      'RATE STAY',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppTheme.primary,
+                                      ),
+                                    ),
+                                  ),
+
+                                // Cancel Button
+                                if (!bk.statusUi.isCancelledGroup &&
+                                    bk.cancellationStatus != 'requested') ...[
+                                  const SizedBox(width: 8),
+                                  TextButton(
+                                    onPressed: () => _cancel(bk),
+                                    child: Text(
+                                      'CANCEL',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.red.shade700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            if (bk.cancellationStatus == 'requested')
+                              const Text(
+                                'Cancellation requested. Awaiting confirmation.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.orange,
+                                ),
+                              ),
+                            if (!bk.statusUi.isCancelledGroup &&
+                                (bk.cancellationStatus == 'rejected' ||
+                                    bk.refundStatus == 'rejected'))
+                              const Text(
+                                'Cancellation request rejected. Booking remains active.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.red,
+                                ),
+                              ),
+                            if (bk.hasRefund &&
+                                bk.cancellationStatus != 'requested')
+                              TextButton(
+                                onPressed: () => _reviewRefund(bk),
+                                child: const Text('Request refund review'),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 
@@ -724,9 +855,7 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
       decoration: BoxDecoration(
         color: AppTheme.primary.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: AppTheme.primary.withValues(alpha: 0.25),
-        ),
+        border: Border.all(color: AppTheme.primary.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -737,7 +866,7 @@ class _GuestBookingsScreenState extends State<GuestBookingsScreen> {
             'Instant Book',
             style: GoogleFonts.inter(
               fontSize: 10,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: AppTheme.primary,
             ),
           ),
@@ -761,8 +890,8 @@ class _BookingDetailsDialog extends StatelessWidget {
     final paidAmount = booking.paidAmount > 0
         ? booking.paidAmount
         : ((booking.paymentStatus ?? '').toLowerCase() == 'partially_paid'
-            ? booking.advanceAmount ?? 0
-            : booking.totalAmount);
+              ? booking.advanceAmount ?? 0
+              : booking.totalAmount);
     final remainingAmount = booking.remainingAmount > 0
         ? booking.remainingAmount
         : (booking.totalAmount - paidAmount).clamp(0, booking.totalAmount);
@@ -801,7 +930,7 @@ class _BookingDetailsDialog extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFFFFFBF1), Color(0xFFFFF4DD)],
+                    colors: [Color(0xFFFAFAFA), Color(0xFFF1F1F1)],
                   ),
                 ),
                 child: Row(
@@ -810,8 +939,11 @@ class _BookingDetailsDialog extends StatelessWidget {
                     CircleAvatar(
                       radius: 24,
                       backgroundColor: AppTheme.primary.withValues(alpha: 0.14),
-                      child: const Icon(Icons.receipt_long_rounded,
-                          color: AppTheme.primary, size: 25),
+                      child: const Icon(
+                        Icons.receipt_long_rounded,
+                        color: AppTheme.primary,
+                        size: 25,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -822,10 +954,10 @@ class _BookingDetailsDialog extends StatelessWidget {
                             booking.propertyTitle ?? 'Booking Details',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.playfairDisplay(
                               fontSize: 19,
                               height: 1.15,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.charcoal,
                             ),
                           ),
@@ -876,7 +1008,9 @@ class _BookingDetailsDialog extends StatelessWidget {
                           _DetailRow(
                             icon: Icons.logout_rounded,
                             label: 'Check-out',
-                            value: _formatDate(booking.checkOutDate),
+                            value: booking.hoursLabel.isEmpty
+                                ? _formatDate(booking.checkOutDate)
+                                : '${_formatDate(booking.checkOutDate)}\n${booking.hoursLabel}',
                           ),
                           _DetailRow(
                             icon: Icons.group_outlined,
@@ -893,7 +1027,7 @@ class _BookingDetailsDialog extends StatelessWidget {
                         children: [
                           _AmountRow(
                             label: 'Base amount',
-                            value: CurrencyFormatter.format(booking.baseAmount),
+                            value: CurrencyFormatter.whole(booking.baseAmount),
                           ),
                           if (coupon != null && coupon.isNotEmpty)
                             _AmountRow(label: 'Coupon', value: coupon),
@@ -901,7 +1035,7 @@ class _BookingDetailsDialog extends StatelessWidget {
                             _AmountRow(
                               label: 'Discount',
                               value:
-                                  '-${CurrencyFormatter.format(booking.discountAmount)}',
+                                  '-${CurrencyFormatter.whole(booking.discountAmount)}',
                               valueColor: Colors.green.shade700,
                             ),
                           const Divider(height: 22, color: AppTheme.border),
@@ -909,14 +1043,14 @@ class _BookingDetailsDialog extends StatelessWidget {
                               'advance') ...[
                             _AmountRow(
                               label: 'Paid (${paymentPercent.round()}%)',
-                              value: CurrencyFormatter.format(
+                              value: CurrencyFormatter.whole(
                                 paidAmount,
                                 currencyCode: booking.currency,
                               ),
                             ),
                             _AmountRow(
                               label: 'Remaining',
-                              value: CurrencyFormatter.format(
+                              value: CurrencyFormatter.whole(
                                 remainingAmount,
                                 currencyCode: booking.currency,
                               ),
@@ -928,7 +1062,7 @@ class _BookingDetailsDialog extends StatelessWidget {
                           ],
                           _AmountRow(
                             label: 'Total booking cost',
-                            value: CurrencyFormatter.format(
+                            value: CurrencyFormatter.whole(
                               booking.totalAmount,
                               currencyCode: booking.currency,
                             ),
@@ -958,7 +1092,7 @@ class _BookingDetailsDialog extends StatelessWidget {
                       'Close',
                       style: GoogleFonts.inter(
                         fontSize: 15,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -1005,7 +1139,7 @@ class _AdvancePaymentPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFAEF),
+        color: const Color(0xFFF6F6F6),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppTheme.primary.withValues(alpha: 0.22)),
       ),
@@ -1021,8 +1155,11 @@ class _AdvancePaymentPanel extends StatelessWidget {
                   color: AppTheme.primary.withValues(alpha: 0.13),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.payments_outlined,
-                    color: AppTheme.primary, size: 18),
+                child: const Icon(
+                  Icons.payments_outlined,
+                  color: AppTheme.primary,
+                  size: 18,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1033,13 +1170,13 @@ class _AdvancePaymentPanel extends StatelessWidget {
                       '$percent% advance paid',
                       style: GoogleFonts.inter(
                         fontSize: 13,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: AppTheme.charcoal,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${CurrencyFormatter.format(paidAmount)} paid of ${CurrencyFormatter.format(totalAmount)}',
+                      '${CurrencyFormatter.whole(paidAmount)} paid of ${CurrencyFormatter.whole(totalAmount)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
@@ -1068,12 +1205,12 @@ class _AdvancePaymentPanel extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Remaining ${CurrencyFormatter.format(remainingAmount)}',
+                  'Remaining ${CurrencyFormatter.whole(remainingAmount)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: AppTheme.charcoal,
                   ),
                 ),
@@ -1104,7 +1241,7 @@ class _AdvancePaymentPanel extends StatelessWidget {
                           'Pay Remaining',
                           style: GoogleFonts.inter(
                             fontSize: 12,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                 ),
@@ -1128,7 +1265,7 @@ class _DetailSection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF8F4),
+        color: const Color(0xFFF7F7F7),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppTheme.border),
       ),
@@ -1139,7 +1276,7 @@ class _DetailSection extends StatelessWidget {
             title,
             style: GoogleFonts.inter(
               fontSize: 14,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               color: AppTheme.charcoal,
             ),
           ),
@@ -1172,7 +1309,7 @@ class _DetailStatusChip extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: GoogleFonts.inter(
           fontSize: 11,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
           color: color,
         ),
       ),
@@ -1218,7 +1355,7 @@ class _DetailRow extends StatelessWidget {
               textAlign: TextAlign.right,
               style: GoogleFonts.inter(
                 fontSize: 12.5,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 color: AppTheme.charcoal,
               ),
             ),
@@ -1282,7 +1419,7 @@ class _AmountRow extends StatelessWidget {
               label,
               style: GoogleFonts.inter(
                 fontSize: isTotal ? 14 : 12.5,
-                fontWeight: isTotal ? FontWeight.w900 : FontWeight.w700,
+                fontWeight: isTotal ? FontWeight.w700 : FontWeight.w700,
                 color: isTotal ? AppTheme.charcoal : AppTheme.charcoalMuted,
               ),
             ),
@@ -1296,7 +1433,7 @@ class _AmountRow extends StatelessWidget {
                 value,
                 style: GoogleFonts.inter(
                   fontSize: isTotal ? 17 : 13,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   color: valueColor ?? AppTheme.charcoal,
                 ),
               ),

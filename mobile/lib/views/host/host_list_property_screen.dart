@@ -12,6 +12,9 @@ import '../../providers/property_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../theme.dart';
 import '../../models/property_model.dart';
+import '../../config.dart';
+import '../../services/api_service.dart';
+import '../../services/media_upload.dart';
 
 class HostListPropertyScreen extends StatefulWidget {
   final PropertyModel? property;
@@ -34,7 +37,6 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
   String _propertyType = 'apartment';
   String _bhkType = '2bhk';
   final _areaController = TextEditingController();
-  final _minGuestsController = TextEditingController(text: '1');
   final _maxGuestsController = TextEditingController(text: '6');
 
   // Step 2: Location
@@ -43,13 +45,25 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
   final _stateController = TextEditingController();
   final _pincodeController = TextEditingController();
   final _mapsUrlController = TextEditingController();
-  double _latitude = 19.0760;
-  double _longitude = 72.8777;
+  double? _latitude;
+  double? _longitude;
+  double? _shownLatitude; // value currently written in the text field
+  double? _shownLongitude;
+  final _latController = TextEditingController();
+  final _lngController = TextEditingController();
+  Timer? _nearbyDebounce;
+  List<String> _localities = [];
+  String? _pincodeError;
+  bool _fetchingPincode = false;
 
   // Step 3: Pricing & Rules
   final _priceController = TextEditingController();
   final _extraGuestPriceController = TextEditingController();
-  final _maxExtraGuestsController = TextEditingController();
+  final _perPersonPriceController = TextEditingController();
+  String _foodType = 'both';
+  bool _hasVeg = true;
+  bool _hasNonVeg = true;
+  int? _storedGuestSize;
   final _vegPriceController = TextEditingController();
   final _nonVegPriceController = TextEditingController();
 
@@ -94,8 +108,17 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
   bool _hasSelfCook = false;
   bool _hasTaxi = false;
 
+  // Units, booking mode and times: the same fields the website's listing form has
+  bool _hasUnits = false;
+  final List<_UnitDraft> _units = [];
+  bool _instantBooking = false;
+  String _checkInTime = '12:00';
+  String _checkOutTime = '11:00';
+  static const List<String> _unitTiers = ['standard', 'deluxe', 'premium'];
+
   // Step 4: Amenities
   final List<String> _selectedAmenities = [];
+  final _customAmenityController = TextEditingController();
 
   // Step 4: Event Venue specific policies & details
   final Map<String, dynamic> _venuePolicies = {
@@ -154,7 +177,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
   double? _subscriptionTaxAmount;
   String _subscriptionCouponError = '';
   final _subscriptionCouponController = TextEditingController();
-  static const double _subscriptionCouponMinTaxableAmount = 10.0;
+  bool _paidNow = false; // paid in this session, so never charge twice
   final Set<String> _expandedSubscriptionDescriptions = {};
   String? _pendingPaymentPropertyId;
   String? _pendingPaymentSubscriptionId;
@@ -163,22 +186,21 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
   final List<Map<String, dynamic>> _stepHeaders = [
     {'title': 'Basics', 'icon': Icons.info_outline},
     {'title': 'Location', 'icon': Icons.map_outlined},
-    {'title': 'Pricing', 'icon': Icons.monetization_on_outlined},
+    {'title': 'Pricing & Rules', 'icon': Icons.monetization_on_outlined},
     {'title': 'Amenities', 'icon': Icons.room_service_outlined},
     {'title': 'Photos', 'icon': Icons.image_outlined},
     {'title': 'Subscription', 'icon': Icons.workspace_premium_outlined},
-    {'title': 'Review', 'icon': Icons.check_circle_outline},
+    {'title': 'Review & Pay', 'icon': Icons.check_circle_outline},
   ];
 
   final Map<String, List<Map<String, String>>> _propertyTypesByCategory = {
     'residential': [
       {'value': 'apartment', 'label': 'Apartment'},
       {'value': 'villa', 'label': 'Villa'},
+      {'value': 'homestay', 'label': 'Homestay'},
       {'value': 'bungalow', 'label': 'Bungalow'},
       {'value': 'studio', 'label': 'Studio'},
       {'value': 'independent_house', 'label': 'Private House'},
-      {'value': 'pg', 'label': 'PG'},
-      {'value': 'co_living', 'label': 'Co-living'},
       {'value': 'farmhouse', 'label': 'Farmhouse'},
     ],
     'commercial': [
@@ -190,12 +212,9 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       {'value': 'warehouse', 'label': 'Warehouse'},
     ],
     'event_venue': [
-      {'value': 'banquet_hall', 'label': 'Banquet Hall'},
-      {'value': 'rooftop', 'label': 'Rooftop'},
+      {'value': 'banquet_hall', 'label': 'Banquet'},
       {'value': 'hotel_ballroom', 'label': 'Hotel Ballroom'},
       {'value': 'wedding_venue', 'label': 'Wedding Venue'},
-      {'value': 'garden', 'label': 'Garden/Lawn'},
-      {'value': 'party_plot', 'label': 'Party Plot'},
     ]
   };
 
@@ -209,10 +228,11 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       {'value': '5bhk', 'label': '5+ BHK'},
     ],
     'commercial': [
-      {'value': 'small', 'label': 'Small (< 500 sqft)'},
+      {'value': 'small', 'label': 'Small (under 500 sqft)'},
       {'value': 'medium', 'label': 'Medium (500-2000 sqft)'},
       {'value': 'large', 'label': 'Large (2000-5000 sqft)'},
       {'value': 'extra_large', 'label': 'Extra Large (5000+ sqft)'},
+      {'value': 'custom', 'label': 'Custom Size'},
     ],
     'event_venue': [
       {'value': 'small_event', 'label': 'Mini (up to 50 guests)'},
@@ -222,56 +242,76 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     ]
   };
 
+  /// Values older app versions saved; the website uses the right-hand side.
+  static const Map<String, String> _legacyAmenities = {
+    'enterprise_wifi': 'wifi',
+    'central_ac': 'ac',
+    'business_parking': 'parking',
+    'printer_scanner': 'printer',
+    'coffee_station': 'coffee',
+    'executive_restrooms': 'restrooms',
+    'dedicated_workstations': 'workspace',
+    'projector_screen': 'projector',
+    'collaboration_whiteboards': 'whiteboard',
+    'generator_backup': 'power_backup',
+    'guest_wifi': 'wifi',
+    'banquet_ac': 'ac',
+    'valet_parking': 'parking',
+    'sound_av': 'av_system',
+    'prep_kitchen': 'catering',
+    'bar_lounge': 'bar',
+  };
+
   List<Map<String, dynamic>> _getAmenitiesForCategory(String category) {
     if (category == 'commercial') {
       return [
         {
-          'value': 'enterprise_wifi',
+          'value': 'wifi',
           'label': 'Enterprise High-speed WiFi',
           'icon': Icons.wifi
         },
         {
-          'value': 'central_ac',
+          'value': 'ac',
           'label': 'Centralized AC / Air Conditioning',
           'icon': Icons.ac_unit
         },
         {
-          'value': 'business_parking',
+          'value': 'parking',
           'label': 'Reserved Business Parking',
           'icon': Icons.local_parking
         },
         {
-          'value': 'printer_scanner',
+          'value': 'printer',
           'label': 'High-speed Printer & Scanner',
           'icon': Icons.print
         },
         {
-          'value': 'coffee_station',
+          'value': 'coffee',
           'label': 'Coffee & Tea Station',
           'icon': Icons.coffee
         },
         {
-          'value': 'executive_restrooms',
+          'value': 'restrooms',
           'label': 'Executive Restrooms',
           'icon': Icons.wc
         },
         {
-          'value': 'dedicated_workstations',
+          'value': 'workspace',
           'label': 'Dedicated Workstations',
           'icon': Icons.computer
         },
         {
-          'value': 'projector_screen',
+          'value': 'projector',
           'label': 'HD Projector & Screen',
           'icon': Icons.videocam
         },
         {
-          'value': 'collaboration_whiteboards',
+          'value': 'whiteboard',
           'label': 'Collaboration Whiteboards',
           'icon': Icons.developer_board
         },
         {
-          'value': 'generator_backup',
+          'value': 'power_backup',
           'label': '24/7 Power Generator Backup',
           'icon': Icons.power
         },
@@ -279,22 +319,22 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     } else if (category == 'event_venue') {
       return [
         {
-          'value': 'guest_wifi',
+          'value': 'wifi',
           'label': 'High-capacity Guest WiFi',
           'icon': Icons.wifi
         },
         {
-          'value': 'banquet_ac',
+          'value': 'ac',
           'label': 'Banquet Hall AC',
           'icon': Icons.ac_unit
         },
         {
-          'value': 'valet_parking',
+          'value': 'parking',
           'label': 'Valet & Guest Parking',
           'icon': Icons.local_parking
         },
         {
-          'value': 'sound_av',
+          'value': 'av_system',
           'label': 'Professional Sound & AV System',
           'icon': Icons.volume_up
         },
@@ -304,12 +344,12 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           'icon': Icons.mic
         },
         {
-          'value': 'prep_kitchen',
+          'value': 'catering',
           'label': 'Catering Prep Kitchen',
           'icon': Icons.kitchen
         },
         {
-          'value': 'bar_lounge',
+          'value': 'bar',
           'label': 'Premium Bar Lounge Setup',
           'icon': Icons.local_bar
         },
@@ -320,7 +360,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
         },
         {
           'value': 'changing_rooms',
-          'label': 'VIP/Groom Changing Rooms',
+          'label': 'VIP/Green Changing Rooms',
           'icon': Icons.meeting_room
         },
         {
@@ -343,7 +383,6 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           'label': 'Fully-Equipped Kitchen',
           'icon': Icons.kitchen
         },
-        {'value': 'pool', 'label': 'Swimming Pool', 'icon': Icons.pool},
         {
           'value': 'gym',
           'label': 'Fitness Center/Gym',
@@ -365,11 +404,32 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           'label': 'Indoor Fireplace',
           'icon': Icons.fireplace
         },
+        {'value': 'live_music', 'label': 'Live Music', 'icon': Icons.music_note},
+        {'value': 'food_court', 'label': 'Food Court Available', 'icon': Icons.restaurant},
+        {'value': 'birthday_celebration', 'label': 'Birthday Celebration', 'icon': Icons.cake},
+        {'value': 'indoor_games', 'label': 'Indoor Games', 'icon': Icons.sports_esports},
       ];
     }
   }
 
   String? _createdPropertyId;
+
+  // same merge as the website: default items, then the saved counts and names
+  void _loadPackageCounts(List<Map<String, dynamic>> packages, String type,
+      List<PackageItem> items) {
+    for (final package in packages) {
+      if (package['type'] != type || package['items'] is! Map) continue;
+      (package['items'] as Map).forEach((name, count) {
+        final value = int.tryParse('$count') ?? 0;
+        final index = items.indexWhere((i) => i.name == '$name');
+        if (index >= 0) {
+          items[index].count = value;
+        } else {
+          items.add(PackageItem(name: '$name', count: value));
+        }
+      });
+    }
+  }
 
   String get _draftStorageKey {
     final auth = Provider.of<AuthProvider>(context, listen: false);
@@ -388,8 +448,11 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handleRazorpayError);
     _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
 
+    _loadListingPolicy();
+
     if (widget.property != null) {
       final p = widget.property!;
+      _nearbyPlaces = List<String>.from(p.nearbyPlaces);
       _createdPropertyId = p.propertyId;
       _titleController.text = p.title;
       _descController.text = p.description;
@@ -397,29 +460,54 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       _propertyType = p.propertyType;
       _bhkType = p.bhkType;
       _areaController.text = p.areaSqft.toString();
-      _minGuestsController.text = (p.guestSize ?? 1).toString();
+      _storedGuestSize = p.guestSize;
+      _perPersonPriceController.text = p.perPersonPrice?.toString() ?? '';
+      _foodType = p.foodType ??
+          (p.vegPrice != null && p.nonVegPrice == null
+              ? 'veg'
+              : p.nonVegPrice != null && p.vegPrice == null
+                  ? 'non_veg'
+                  : 'both');
+      _hasVeg = _foodType != 'non_veg';
+      _hasNonVeg = _foodType != 'veg';
       _maxGuestsController.text = p.maxGuests.toString();
       _addressController.text = p.address;
       _cityController.text = p.city;
       _stateController.text = p.state;
       _pincodeController.text = p.pinCode;
-      _latitude = p.latitude;
-      _longitude = p.longitude;
-      _priceController.text = p.pricePerNight.toString();
+      // the model reads a missing location as 0,0
+      if (p.latitude != 0 || p.longitude != 0) {
+        _latitude = p.latitude;
+        _longitude = p.longitude;
+      }
+      _priceController.text =
+          (p.basePricePerNight ?? p.pricePerNight).toString();
       if (p.extraGuestPrice != null) {
         _extraGuestPriceController.text = p.extraGuestPrice.toString();
       }
-      final includedGuests = p.guestSize ?? 1;
-      final extraCapacity = p.maxGuests - includedGuests;
-      _maxExtraGuestsController.text =
-          extraCapacity > 0 ? extraCapacity.toString() : '';
       _videoUrl = p.videoUrl;
       _youtubeShortController.text = p.youtubeShortUrl ?? '';
       _youtubeLongController.text = p.youtubeLongUrl ?? '';
 
-      _selectedAmenities.addAll(p.amenities);
-      _uploadedImages.addAll(p.images);
+      _selectedAmenities
+          .addAll(p.amenities.map((a) => _legacyAmenities[a] ?? a).toSet());
+      // keep each photo's category tag ("...jpg#Bedroom") so saving does not wipe it
+      _uploadedImages
+          .addAll(p.taggedImages.isNotEmpty ? p.taggedImages : p.images);
       _petFriendly = p.petFriendly;
+      _smokingAllowed = p.smokingAllowed;
+      _pricingCycle = p.pricingCycle;
+      _minStayController.text = p.minimumStayDays.toString();
+      _mapsUrlController.text = p.googleMapsUrl ?? '';
+      _loadPackageCounts(p.packages, 'veg', _vegPackageItems);
+      _loadPackageCounts(p.packages, 'non_veg', _nonVegPackageItems);
+      _instantBooking = p.isInstantBook;
+      _checkInTime = p.checkInTime;
+      _checkOutTime = p.checkOutTime;
+      _hasUnits = p.hasUnits && p.units.isNotEmpty;
+      for (final u in p.units) {
+        _units.add(_UnitDraft.fromUnit(u));
+      }
       _hasCook = p.hasCook;
       if (p.cookPrice != null)
         _cookPriceController.text = p.cookPrice.toString();
@@ -433,15 +521,13 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       if (!_propertyTypesByCategory.containsKey(_category)) {
         _category = 'residential';
       }
-      final categoryPropertyTypes = _propertyTypesByCategory[_category] ?? [];
-      if (!categoryPropertyTypes
-          .any((option) => option['value'] == _propertyType)) {
-        _propertyType = categoryPropertyTypes.first['value']!;
+      void keepStored(List<Map<String, String>> options, String value) {
+        if (value.isEmpty || options.any((o) => o['value'] == value)) return;
+        options.add({'value': value, 'label': value.replaceAll('_', ' ')});
       }
-      final categoryBhkTypes = _bhkTypesByCategory[_category] ?? [];
-      if (!categoryBhkTypes.any((option) => option['value'] == _bhkType)) {
-        _bhkType = categoryBhkTypes.first['value']!;
-      }
+
+      keepStored(_propertyTypesByCategory[_category]!, _propertyType);
+      keepStored(_bhkTypesByCategory[_category]!, _bhkType);
 
       if (p.houseRules != null && p.houseRules!.isNotEmpty) {
         if (_category == 'event_venue') {
@@ -487,13 +573,15 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
 
   @override
   void dispose() {
-    _persistDraft();
     _draftPersistDebounce?.cancel();
+    _nearbyDebounce?.cancel();
+    _latController.dispose();
+    _lngController.dispose();
     _razorpay.clear();
     _titleController.dispose();
     _descController.dispose();
     _areaController.dispose();
-    _minGuestsController.dispose();
+    _perPersonPriceController.dispose();
     _maxGuestsController.dispose();
     _addressController.dispose();
     _cityController.dispose();
@@ -514,8 +602,11 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     _youtubeLongController.dispose();
     _cookPriceController.dispose();
     _extraGuestPriceController.dispose();
-    _maxExtraGuestsController.dispose();
     _subscriptionCouponController.dispose();
+    _customAmenityController.dispose();
+    for (final unit in _units) {
+      unit.dispose();
+    }
     for (final controller in _rulesControllers) {
       controller.dispose();
     }
@@ -527,7 +618,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       _titleController,
       _descController,
       _areaController,
-      _minGuestsController,
+      _perPersonPriceController,
       _maxGuestsController,
       _addressController,
       _cityController,
@@ -536,7 +627,6 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       _mapsUrlController,
       _priceController,
       _extraGuestPriceController,
-      _maxExtraGuestsController,
       _vegPriceController,
       _nonVegPriceController,
       _minStayController,
@@ -565,7 +655,10 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       'propertyType': _propertyType,
       'bhkType': _bhkType,
       'area': _areaController.text,
-      'minGuests': _minGuestsController.text,
+      'perPersonPrice': _perPersonPriceController.text,
+      'foodType': _foodType,
+      'hasVeg': _hasVeg,
+      'hasNonVeg': _hasNonVeg,
       'maxGuests': _maxGuestsController.text,
       'address': _addressController.text,
       'city': _cityController.text,
@@ -576,14 +669,28 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       'longitude': _longitude,
       'price': _priceController.text,
       'extraGuestPrice': _extraGuestPriceController.text,
-      'maxExtraGuests': _maxExtraGuestsController.text,
       'vegPrice': _vegPriceController.text,
       'nonVegPrice': _nonVegPriceController.text,
       'minStay': _minStayController.text,
       'pricingCycle': _pricingCycle,
       'petFriendly': _petFriendly,
       'smokingAllowed': _smokingAllowed,
-      'instantBooking': true,
+      'instantBooking': _instantBooking,
+      'checkInTime': _checkInTime,
+      'checkOutTime': _checkOutTime,
+      'hasUnits': _hasUnits,
+      'units': _units
+          .map((u) => {
+                'id': u.unitId,
+                'name': u.name.text,
+                'area': u.area.text,
+                'guests': u.guests.text,
+                'price': u.price.text,
+                'bhk': u.bhk,
+                'tier': u.tier,
+                'images': u.images,
+              })
+          .toList(),
       'hasCook': _hasCook,
       'cookPrice': _cookPriceController.text,
       'hasSelfCook': _hasSelfCook,
@@ -626,8 +733,11 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
         _propertyType = draft['propertyType'] ?? _propertyType;
         _bhkType = draft['bhkType'] ?? _bhkType;
         _areaController.text = draft['area'] ?? _areaController.text;
-        _minGuestsController.text =
-            draft['minGuests'] ?? _minGuestsController.text;
+        _perPersonPriceController.text =
+            draft['perPersonPrice'] ?? _perPersonPriceController.text;
+        _foodType = draft['foodType'] ?? _foodType;
+        _hasVeg = draft['hasVeg'] ?? _hasVeg;
+        _hasNonVeg = draft['hasNonVeg'] ?? _hasNonVeg;
         _maxGuestsController.text =
             draft['maxGuests'] ?? _maxGuestsController.text;
         _addressController.text = draft['address'] ?? _addressController.text;
@@ -635,13 +745,14 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
         _stateController.text = draft['state'] ?? _stateController.text;
         _pincodeController.text = draft['pincode'] ?? _pincodeController.text;
         _mapsUrlController.text = draft['mapsUrl'] ?? _mapsUrlController.text;
-        _latitude = (draft['latitude'] as num?)?.toDouble() ?? _latitude;
-        _longitude = (draft['longitude'] as num?)?.toDouble() ?? _longitude;
+        // older app drafts stored Mumbai when no location was chosen
+        if (draft['latitude'] != 19.0760 || draft['longitude'] != 72.8777) {
+          _latitude = (draft['latitude'] as num?)?.toDouble() ?? _latitude;
+          _longitude = (draft['longitude'] as num?)?.toDouble() ?? _longitude;
+        }
         _priceController.text = draft['price'] ?? _priceController.text;
         _extraGuestPriceController.text =
             draft['extraGuestPrice'] ?? _extraGuestPriceController.text;
-        _maxExtraGuestsController.text =
-            draft['maxExtraGuests'] ?? _maxExtraGuestsController.text;
         _vegPriceController.text =
             draft['vegPrice'] ?? _vegPriceController.text;
         _nonVegPriceController.text =
@@ -650,6 +761,30 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
         _pricingCycle = draft['pricingCycle'] ?? _pricingCycle;
         _petFriendly = draft['petFriendly'] ?? _petFriendly;
         _smokingAllowed = draft['smokingAllowed'] ?? _smokingAllowed;
+        _instantBooking = draft['instantBooking'] ?? _instantBooking;
+        _checkInTime = draft['checkInTime'] ?? _checkInTime;
+        _checkOutTime = draft['checkOutTime'] ?? _checkOutTime;
+        _hasUnits = draft['hasUnits'] ?? _hasUnits;
+        final savedUnits = draft['units'];
+        if (savedUnits is List && savedUnits.isNotEmpty) {
+          for (final u in _units) {
+            u.dispose();
+          }
+          _units
+            ..clear()
+            ..addAll(savedUnits.whereType<Map>().map((m) => _UnitDraft(
+                  unitId: (m['id'] ?? '').toString(),
+                  name: (m['name'] ?? '').toString(),
+                  area: (m['area'] ?? '').toString(),
+                  guests: (m['guests'] ?? '2').toString(),
+                  price: (m['price'] ?? '').toString(),
+                  bhk: (m['bhk'] ?? '').toString(),
+                  tier: (m['tier'] ?? 'standard').toString(),
+                  images: ((m['images'] as List?) ?? const [])
+                      .map((e) => e.toString())
+                      .toList(),
+                )));
+        }
         _hasCook = draft['hasCook'] ?? _hasCook;
         _cookPriceController.text =
             draft['cookPrice'] ?? _cookPriceController.text;
@@ -729,10 +864,12 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
 
   Future<void> _persistDraft() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     await prefs.setString(_draftStorageKey, jsonEncode(_buildDraftData()));
   }
 
   Future<void> _clearDraft() async {
+    _draftPersistDebounce?.cancel();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_draftStorageKey);
   }
@@ -754,19 +891,10 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       'category': _category,
       'property_type': _propertyType,
       'bhk_type': _bhkType,
-      'city': _cityController.text.trim().isNotEmpty
-          ? _cityController.text.trim()
-          : 'Mumbai',
+      'city': _cityController.text.trim(),
       'amenities': _selectedAmenities,
-      'area_sqft': _areaController.text.isNotEmpty
-          ? double.tryParse(_areaController.text)
-          : 1000.0,
-      'guest_size': _minGuestsController.text.isNotEmpty
-          ? int.tryParse(_minGuestsController.text)
-          : 1,
-      'max_guests': _maxGuestsController.text.isNotEmpty
-          ? int.tryParse(_maxGuestsController.text)
-          : 4,
+      'area_sqft': double.tryParse(_areaController.text)?.round(),
+      'max_guests': _maxGuests, // from the units when the listing has units
     };
 
     final result = await Provider.of<PropertyProvider>(context, listen: false)
@@ -783,15 +911,54 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text(
-                  'Failed to generate description. Simulated description applied.')),
+          const SnackBar(content: Text('Failed to generate AI description')),
         );
-        setState(() {
-          _descController.text =
-              'Welcome to this premium $_bhkType $_propertyType located in the heart of ${_cityController.text.isNotEmpty ? _cityController.text : "the city"}. This luxury space offers high-speed WiFi, modern air conditioning, comfortable furnishings, and a peaceful locality perfect for families or business travellers. Enjoy convenient access to popular local attractions, cafes, and business hubs.';
-        });
       }
+    }
+  }
+
+  // website behaviour: 6 digits fill state and city and offer the localities
+  Future<void> _onPincodeChanged(String value) async {
+    setState(() {
+      _localities = [];
+      _pincodeError = null;
+    });
+    if (!RegExp(r'^\d{6}$').hasMatch(value)) return;
+    setState(() => _fetchingPincode = true);
+    try {
+      final res = await ApiService().dio.get('/properties/pincode/$value');
+      if (!mounted || _pincodeController.text != value) return;
+      final localities =
+          List<String>.from(res.data['localities'] ?? const []).toSet().toList();
+      setState(() {
+        _stateController.text = res.data['state']?.toString() ?? '';
+        _cityController.text = res.data['city']?.toString() ?? '';
+        _localities = localities;
+        if (localities.isEmpty) {
+          _pincodeError = 'No localities found for this pincode.';
+        }
+      });
+    } on DioException catch (e) {
+      if (!mounted || _pincodeController.text != value) return;
+      final data = e.response?.data;
+      setState(() => _pincodeError = data is Map && data['detail'] is String
+          ? data['detail']
+          : 'Failed to fetch location details for this pincode.');
+    } finally {
+      if (mounted) setState(() => _fetchingPincode = false);
+    }
+  }
+
+  void _onCoordinateTyped() {
+    setState(() {
+      _latitude = _shownLatitude = double.tryParse(_latController.text.trim());
+      _longitude =
+          _shownLongitude = double.tryParse(_lngController.text.trim());
+    });
+    _nearbyDebounce?.cancel();
+    if (_hasCoordinates) {
+      _nearbyDebounce =
+          Timer(const Duration(milliseconds: 800), _loadNearbyPlaces);
     }
   }
 
@@ -871,6 +1038,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       setState(() {
         _latitude = position!.latitude;
         _longitude = position.longitude;
+        _loadNearbyPlaces();
         _mapsUrlController.text =
             'https://www.google.com/maps/search/?api=1&query=$_latitude,$_longitude';
       });
@@ -970,6 +1138,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           _latitude = parsedLat!;
           _longitude = parsedLng!;
         });
+        _loadNearbyPlaces();
 
         final geoResponse = await Dio().get(
           'https://nominatim.openstreetmap.org/reverse',
@@ -1132,10 +1301,10 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
               title: const Text('Choose from Gallery'),
               onTap: () async {
                 Navigator.pop(context);
-                final picked =
-                    await ImagePicker().pickImage(source: ImageSource.gallery);
+                final picked = await ImagePicker()
+                    .pickImage(source: ImageSource.gallery, imageQuality: 85);
                 if (picked != null) {
-                  _addImagePath(picked.path);
+                  await _uploadPhoto(picked);
                 }
               },
             ),
@@ -1144,10 +1313,10 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
               title: const Text('Take Photo with Camera'),
               onTap: () async {
                 Navigator.pop(context);
-                final picked =
-                    await ImagePicker().pickImage(source: ImageSource.camera);
+                final picked = await ImagePicker()
+                    .pickImage(source: ImageSource.camera, imageQuality: 85);
                 if (picked != null) {
-                  _addImagePath(picked.path);
+                  await _uploadPhoto(picked);
                 }
               },
             ),
@@ -1157,26 +1326,118 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     );
   }
 
-  void _addImagePath(String path) async {
+  /// A pasted web link: nothing to upload.
+  void _addImagePath(String url) {
+    setState(() => _uploadedImages.add('$url#')); // host picks the category
+  }
+
+  Future<void> _uploadPhoto(XFile file) async {
+    if (!mounted) return;
     setState(() => _isUploadingPhoto = true);
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (mounted) {
-      setState(() {
-        _uploadedImages.add('$path#Other');
-        _isUploadingPhoto = false;
-      });
+    try {
+      final url = await uploadMedia(ApiService().dio, file, video: false);
+      if (mounted) _addImagePath(url);
+    } on MediaUploadException catch (error) {
+      _showUploadError(error.message);
+    } finally {
+      if (mounted) setState(() => _isUploadingPhoto = false);
+    }
+  }
+
+  Future<void> _uploadVideo(XFile file) async {
+    if (!mounted) return;
+    setState(() => _isUploadingVideo = true);
+    try {
+      final url = await uploadMedia(ApiService().dio, file, video: true);
+      if (mounted) setState(() => _videoUrl = url);
+    } on MediaUploadException catch (error) {
+      _showUploadError(error.message);
+    } finally {
+      if (mounted) setState(() => _isUploadingVideo = false);
+    }
+  }
+
+  void _showUploadError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Blocks saving while a file is still uploading, or when an old draft still
+  /// points at a file that only exists on this phone.
+  String? _mediaProblem() {
+    if (_isUploadingPhoto || _isUploadingVideo) {
+      return 'Please wait for the upload to finish.';
+    }
+    if (_uploadedImages.any(isDeviceOnlyPath)) {
+      return 'Some photos were not uploaded. Remove them and add them again.';
+    }
+    if (_videoUrl != null && isDeviceOnlyPath(_videoUrl!)) {
+      return 'The video was not uploaded. Remove it and add it again.';
+    }
+    return null;
+  }
+
+  /// Admin can switch listing payments off (website: listing policy).
+  bool _listingPaymentEnabled = true;
+  List<String> _nearbyPlaces = [];
+
+  Future<void> _loadListingPolicy() async {
+    try {
+      final response =
+          await ApiService().dio.get('/subscriptions/listing-policy');
+      if (!mounted) return;
+      setState(
+          () => _listingPaymentEnabled = response.data['enabled'] != false);
+    } catch (_) {
+      // Keep payment required; the server enforces the policy anyway.
+    }
+  }
+
+  /// Submitted and live listings are only saved, as on the website.
+  bool get _isManageMode => const ['pending_verification', 'under_review', 'live']
+      .contains(widget.property?.status.toLowerCase());
+
+  bool _needsSubscription() =>
+      _listingPaymentEnabled &&
+      widget.property?.subscriptionListingExempt != true &&
+      !_isManageMode &&
+      !_hasActiveSubscription();
+
+  Future<void> _loadNearbyPlaces() async {
+    try {
+      final response = await ApiService().dio.get('/properties/nearby-places',
+          queryParameters: {'latitude': _latitude, 'longitude': _longitude});
+      final places = response.data['places'] as List?;
+      if (mounted && places != null) {
+        _nearbyPlaces = places.map((p) => '$p').toList();
+      }
+    } catch (_) {
+      // Nearby places are optional.
     }
   }
 
   bool _hasActiveSubscription() {
-    final property = widget.property;
-    if (property == null) return false;
-    final status = (property.subscriptionStatus ?? '').toLowerCase();
-    return (property.subscriptionId ?? '').isNotEmpty || status == 'active';
+    // a plan id alone is not a payment
+    return _paidNow ||
+        (widget.property?.subscriptionStatus ?? '').toLowerCase() == 'active';
+  }
+
+  List<({String bhk, double? area})> _subscriptionTargets() {
+    if (_unitsActive && _units.isNotEmpty) {
+      return {
+        for (final u in _units)
+          (
+            bhk: u.bhk.isEmpty ? _bhkType : u.bhk,
+            area: double.tryParse(u.area.text.trim()),
+          )
+      }.toList();
+    }
+    return [(bhk: _bhkType, area: _selectedAreaSqft())];
   }
 
   Future<void> _loadSubscriptionOptions({bool force = false}) async {
-    if (_hasActiveSubscription()) return;
+    if (!_needsSubscription()) return;
     if (_isLoadingSubscriptionOptions) return;
     if (!force && _subscriptionPlans.isNotEmpty) return;
 
@@ -1184,27 +1445,34 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     try {
       final propProvider =
           Provider.of<PropertyProvider>(context, listen: false);
-      final targetPlanType = _targetSubscriptionPlanType();
-      final area = _selectedAreaSqft();
-
-      final plans = await propProvider.getSubscriptionPlans(
-        planType: targetPlanType,
-        propertyCategory: _category,
-        propertyType: _propertyType,
-        bhkType: _bhkType,
-        areaSqft: area,
-      );
-      final coupons = await propProvider.getSubscriptionCoupons(
-        planType: targetPlanType,
-        propertyCategory: _category,
-        bhkType: _bhkType,
-        areaSqft: area,
-      );
+      final plans = <String, dynamic>{};
+      final coupons = <String, dynamic>{};
+      for (final target in _subscriptionTargets()) {
+        final planType = _targetSubscriptionPlanType(target.bhk);
+        for (final plan in await propProvider.getSubscriptionPlans(
+          planType: planType,
+          propertyCategory: _category,
+          propertyType: _propertyType,
+          bhkType: target.bhk,
+          areaSqft: target.area,
+        )) {
+          plans['${plan['plan_id']}'] = plan;
+        }
+        for (final coupon in await propProvider.getSubscriptionCoupons(
+          planType: planType,
+          propertyCategory: _category,
+          bhkType: target.bhk,
+          areaSqft: target.area,
+        )) {
+          coupons['${coupon['code']}'] = coupon;
+        }
+      }
 
       if (!mounted) return;
       setState(() {
-        _subscriptionPlans = plans.where(_subscriptionPlanMatches).toList();
-        _subscriptionCoupons = coupons;
+        _subscriptionPlans =
+            plans.values.where(_subscriptionPlanMatches).toList();
+        _subscriptionCoupons = coupons.values.toList();
         if (_subscriptionPlans.length == 1) {
           _selectedSubscriptionPlanId =
               (_subscriptionPlans.first['plan_id'] ?? '').toString();
@@ -1236,34 +1504,43 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     return null;
   }
 
+  Map<String, dynamic>? _couponByCode(String? code) {
+    if (code == null) return null;
+    for (final coupon in _subscriptionCoupons) {
+      if (coupon is Map && '${coupon['code']}'.toUpperCase() == code) {
+        return Map<String, dynamic>.from(coupon);
+      }
+    }
+    return null;
+  }
+
   Map<String, double> _subscriptionBreakdown(Map<String, dynamic> plan) {
+    double cents(double v) => double.parse(v.toStringAsFixed(2));
     final planFee = (plan['price_monthly'] as num?)?.toDouble() ?? 0.0;
     final platformFee = (plan['platform_fee'] as num?)?.toDouble() ?? 0.0;
     final taxPercent = (plan['tax_percent'] as num?)?.toDouble() ?? 18.0;
-    final taxableAmount = planFee + platformFee;
-    final hasCoupon = _appliedSubscriptionCouponCode != null;
-    final discountedTaxableAmount = hasCoupon
-        ? taxableAmount
-            .clamp(0.0, _subscriptionCouponMinTaxableAmount)
-            .toDouble()
-        : taxableAmount;
-    final discountAmount = hasCoupon
-        ? (taxableAmount - discountedTaxableAmount)
-            .clamp(0.0, taxableAmount)
-            .toDouble()
-        : _subscriptionDiscountAmount;
-    final computedTax =
-        _subscriptionTaxAmount ?? (discountedTaxableAmount * taxPercent / 100);
-    final total =
-        _subscriptionPayableAmount ?? (discountedTaxableAmount + computedTax);
+    final taxable = planFee + platformFee;
+    final coupon = _couponByCode(_appliedSubscriptionCouponCode);
+    var discount = 0.0;
+    if (coupon != null) {
+      final value = (coupon['discount_value'] as num?)?.toDouble() ?? 0.0;
+      discount = switch (coupon['discount_type']) {
+        'target_taxable' => taxable - value.clamp(0.0, taxable),
+        'percentage' => taxable * value / 100,
+        _ => value,
+      };
+      discount = cents(discount.clamp(0.0, taxable).toDouble());
+    }
+    final discounted = cents(taxable - discount);
+    final tax = cents(discounted * taxPercent / 100);
 
     return {
       'planFee': planFee,
       'platformFee': platformFee,
       'taxPercent': taxPercent,
-      'tax': computedTax,
-      'discount': discountAmount,
-      'total': total,
+      'tax': tax,
+      'discount': discount,
+      'total': cents(discounted + tax),
     };
   }
 
@@ -1416,40 +1693,15 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     );
   }
 
-  Future<void> _applySubscriptionCoupon(String code) async {
-    final planId = _selectedSubscriptionPlanId;
-    if (planId == null || code.trim().isEmpty) return;
-
-    final validation =
-        await Provider.of<PropertyProvider>(context, listen: false)
-            .validateSubscriptionCoupon(
-      code.trim(),
-      planId,
-      propertyCategory: _category,
-      propertyType: _propertyType,
-      bhkType: _bhkType,
-      areaSqft: _selectedAreaSqft(),
-    );
-
-    if (!mounted) return;
-    if (validation != null && validation['valid'] == true) {
-      setState(() {
-        _appliedSubscriptionCouponCode = code.trim().toUpperCase();
-        _subscriptionDiscountAmount =
-            (validation['discount_amount'] as num?)?.toDouble() ?? 0.0;
-        _subscriptionTaxAmount = null;
-        _subscriptionPayableAmount = null;
-        _subscriptionCouponError = '';
-      });
-    } else {
-      setState(() {
-        _appliedSubscriptionCouponCode = null;
-        _subscriptionDiscountAmount = 0.0;
-        _subscriptionTaxAmount = null;
-        _subscriptionPayableAmount = null;
-        _subscriptionCouponError = 'Invalid coupon';
-      });
-    }
+  void _applySubscriptionCoupon(String code) {
+    final wanted = code.trim().toUpperCase();
+    if (_selectedSubscriptionPlanId == null || wanted.isEmpty) return;
+    final found = _couponByCode(wanted) != null;
+    setState(() {
+      _appliedSubscriptionCouponCode = found ? wanted : null;
+      _subscriptionCouponError =
+          found ? '' : 'This coupon is not available for subscriptions.';
+    });
   }
 
   void _clearAppliedSubscriptionCoupon() {
@@ -1463,97 +1715,306 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     });
   }
 
-  int _includedGuestCount() => int.tryParse(_minGuestsController.text) ?? 1;
+  bool get _unitsActive => _hasUnits && _category != 'event_venue';
 
-  int _totalGuestCapacity() {
-    final maxExtra = int.tryParse(_maxExtraGuestsController.text);
-    if (maxExtra != null) {
-      return _includedGuestCount() + maxExtra;
+  int get _maxGuests {
+    if (_unitsActive && _units.isNotEmpty) {
+      return _units
+          .map((u) => int.tryParse(u.guests.text.trim()) ?? 1)
+          .reduce((a, b) => a > b ? a : b);
     }
-    return int.tryParse(_maxGuestsController.text) ?? 6;
+    return int.tryParse(_maxGuestsController.text.trim()) ?? 6;
   }
 
-  bool _validateCurrentStep() {
-    if (_currentStep == 0) {
-      if (_titleController.text.trim().length < 5) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Title must be at least 5 characters.')));
-        return false;
-      }
-      if (_descController.text.trim().length < 15) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Description must be at least 15 characters.')));
-        return false;
-      }
-      if (_areaController.text.isEmpty ||
-          double.tryParse(_areaController.text) == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please enter a valid area size.')));
-        return false;
+  /// The starting map position means the host never picked a location.
+  bool get _hasCoordinates => _latitude != null && _longitude != null;
+
+  String? _text(TextEditingController controller) {
+    final value = controller.text.trim();
+    return value.isEmpty ? null : value;
+  }
+
+  /// Field for field what the website's listing form sends.
+  Map<String, dynamic> _buildPayload({required bool draft}) {
+    final isEvent = _category == 'event_venue';
+    if (isEvent) {
+      _venuePolicies['taxes'] = _taxesController.text.trim();
+      _venuePolicies['advance'] = _advanceController.text.trim();
+      _venuePolicies['rooms_count'] = _roomsCountController.text.trim();
+      _venuePolicies['room_price'] = _roomPriceController.text.trim();
+      _venuePolicies['parking_space'] = _parkingSpaceController.text.trim();
+    }
+    final rules = _rulesControllers
+        .map((c) => c.text.trim())
+        .where((t) => t.isNotEmpty)
+        .join('\n');
+    final units = _unitsActive ? _unitsPayload() : <Map<String, dynamic>>[];
+    final firstUnit = units.isEmpty ? null : units.first;
+    final food = isEvent || _hasCook;
+    Map<String, dynamic> package(String type, List<PackageItem> items) => {
+          'type': type,
+          'items': Map.fromEntries(
+              items.map((i) => MapEntry(i.name, i.count.toString()))),
+        };
+    final title = _titleController.text.trim();
+    return {
+      'title': draft && title.isEmpty ? 'Untitled Draft' : title,
+      'description': _descController.text.trim(),
+      'property_type': _propertyType,
+      'category': _category,
+      'bhk_type': firstUnit?['bhk_type'] ?? _bhkType,
+      'address': _addressController.text.trim(),
+      'city': _cityController.text.trim(),
+      'state': _stateController.text.trim(),
+      'pin_code': _pincodeController.text.trim(),
+      'latitude': _latitude,
+      'longitude': _longitude,
+      'google_maps_url': _text(_mapsUrlController),
+      if (_nearbyPlaces.isNotEmpty) 'nearby_places': _nearbyPlaces,
+      'area_sqft': _unitsActive
+          ? (firstUnit?['area_sqft'] ?? 0)
+          : double.tryParse(_areaController.text) ?? 0.0,
+      if (_storedGuestSize != null) 'guest_size': _storedGuestSize,
+      'max_guests': _maxGuests,
+      'price_per_night': _listingBasePrice(lenient: draft),
+      'pricing_display_mode': 'per_night',
+      'per_person_price':
+          isEvent ? null : double.tryParse(_perPersonPriceController.text),
+      'extra_guest_price':
+          isEvent ? null : double.tryParse(_extraGuestPriceController.text),
+      'pricing_cycle': _pricingCycle,
+      'minimum_stay_days': int.tryParse(_minStayController.text) ?? 1,
+      'amenities': _selectedAmenities,
+      'images': _uploadedImages,
+      'video_url': _videoUrl,
+      'youtube_short_url': _text(_youtubeShortController),
+      'youtube_long_url': _text(_youtubeLongController),
+      'house_rules': isEvent
+          ? jsonEncode(_venuePolicies)
+          : (rules.isEmpty ? null : rules),
+      'pet_friendly': _petFriendly,
+      'smoking_allowed': _smokingAllowed,
+      'instant_booking': _instantBooking,
+      'booking_mode': _instantBooking ? 'INSTANT_BOOK' : 'HOST_APPROVAL',
+      'check_in_time': _checkInTime,
+      'check_out_time': _checkOutTime,
+      'has_units': _unitsActive,
+      'units': units,
+      'has_cook': !isEvent && _hasCook,
+      'cook_price': !isEvent && _hasCook
+          ? double.tryParse(_cookPriceController.text)
+          : null,
+      'has_self_cook': !isEvent && _hasSelfCook,
+      'has_taxi': _hasTaxi,
+      'veg_price': food && _hasVeg
+          ? double.tryParse(_vegPriceController.text)
+          : null,
+      'non_veg_price': food && _hasNonVeg
+          ? double.tryParse(_nonVegPriceController.text)
+          : null,
+      'food_type': isEvent ? _foodType : null,
+      'packages': food
+          ? [
+              if (_hasVeg) package('veg', _vegPackageItems),
+              if (_hasNonVeg) package('non_veg', _nonVegPackageItems),
+            ]
+          : <Map<String, dynamic>>[],
+    };
+  }
+
+  /// The listing's own price: the cheapest unit when there are units, else the single price.
+  double _listingBasePrice({bool lenient = false}) {
+    if (_hasUnits && _category != 'event_venue' && _units.isNotEmpty) {
+      final prices = _units
+          .map((u) => double.tryParse(u.price.text) ?? 0)
+          .where((v) => v > 0)
+          .toList();
+      if (prices.isNotEmpty) {
+        prices.sort();
+        return prices.first;
       }
     }
-    if (_currentStep == 1) {
-      if (_addressController.text.isEmpty ||
-          _cityController.text.isEmpty ||
-          _stateController.text.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Please fill out Address, City and State.')));
-        return false;
+    return lenient
+        ? (double.tryParse(_priceController.text) ?? 0.0)
+        : double.parse(_priceController.text);
+  }
+
+  List<Map<String, dynamic>> _unitsPayload() {
+    return _units
+        .map((u) => {
+              'unit_id': u.unitId,
+              'name': u.name.text.trim(),
+              'area_sqft': int.tryParse(u.area.text.trim()),
+              'max_guests': int.tryParse(u.guests.text.trim()) ?? 1,
+              'bhk_type': u.bhk.isEmpty ? null : u.bhk,
+              'tier': u.tier.isEmpty ? null : u.tier,
+              'images': u.images,
+              'price_per_night': double.tryParse(u.price.text.trim()),
+            })
+        .toList();
+  }
+
+  String? _unitsError() {
+    if (_units.isEmpty) return 'Add at least one unit.';
+    for (var i = 0; i < _units.length; i++) {
+      final u = _units[i];
+      if (u.name.text.trim().isEmpty) return 'Enter a name for unit ${i + 1}.';
+      if ((int.tryParse(u.area.text.trim()) ?? 0) < 50) {
+        return 'Area of "${u.name.text.trim()}" must be at least 50 sq.ft';
       }
-      if (_pincodeController.text.length != 6 ||
-          int.tryParse(_pincodeController.text) == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Pincode must be exactly 6 digits.')));
-        return false;
+      final guests = int.tryParse(u.guests.text.trim()) ?? 0;
+      if (guests < 1 || guests > 1000) {
+        return 'Maximum guests of "${u.name.text.trim()}" must be 1 to 1000';
+      }
+      final price = double.tryParse(u.price.text.trim());
+      if (price == null || price <= 0) {
+        return 'Enter a price for "${u.name.text.trim()}".';
+      }
+    }
+    return null;
+  }
+
+  /// Same checks and limits as the website's listing form.
+  /// A guest count typed in the description must be the real capacity, so
+  /// the card and "About this space" never disagree.
+  String? _descriptionGuestError() {
+    final allowed = {
+      _maxGuests,
+      if (_unitsActive)
+        for (final u in _units) int.tryParse(u.guests.text.trim()),
+    };
+    // "6 guests" is a capacity claim; "3 guest rooms" is not
+    final claims = RegExp(r'(\d[\d,]*)\s*\+?\s*(guests|people|persons|pax|staff)\b',
+            caseSensitive: false)
+        .allMatches(_descController.text);
+    for (final claim in claims) {
+      final count = int.tryParse(claim.group(1)!.replaceAll(',', ''));
+      if (!allowed.contains(count)) {
+        return 'Description says $count ${claim.group(2)!.toLowerCase()}, but guest capacity is $_maxGuests. Please make them match.';
+      }
+    }
+    return null;
+  }
+
+  String? _stepError() {
+    double? number(TextEditingController c) => double.tryParse(c.text.trim());
+    // A submitted or live listing can only change pricing, amenities, photos.
+    final managing = const {'pending_verification', 'under_review', 'live'}
+        .contains(widget.property?.status);
+
+    if (_currentStep == 0 && !managing) {
+      if (_titleController.text.trim().length < 8) {
+        return 'Title must be at least 8 characters';
+      }
+      if (_descController.text.trim().length < 30) {
+        return 'Description must be at least 30 characters';
+      }
+      if (!_unitsActive) {
+        if ((number(_areaController) ?? 0) < 50) {
+          return 'Area must be at least 50 sq.ft';
+        }
+        final guests = int.tryParse(_maxGuestsController.text.trim()) ?? 0;
+        if (guests < 1) return 'Maximum guests must be at least 1';
+        if (guests > 1000) return 'Maximum guests cannot exceed 1000';
+        final claim = _descriptionGuestError();
+        if (claim != null) return claim;
+      }
+    }
+    if (_currentStep == 1 && !managing) {
+      if (_addressController.text.trim().isEmpty) return 'Address is required';
+      if (_cityController.text.trim().isEmpty) return 'City is required';
+      if (_stateController.text.trim().isEmpty) return 'State is required';
+      if (!RegExp(r'^\d{6}$').hasMatch(_pincodeController.text)) {
+        return 'Pin code must be 6 digits';
       }
     }
     if (_currentStep == 2) {
-      if (_priceController.text.isEmpty ||
-          double.tryParse(_priceController.text) == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please enter a valid price.')));
-        return false;
+      final isEvent = _category == 'event_venue';
+      String? foodError(String when) {
+        if (_hasVeg && (number(_vegPriceController) ?? 0) < 50) {
+          return 'Minimum Veg price is ₹50/plate when $when';
+        }
+        if (_hasNonVeg && (number(_nonVegPriceController) ?? 0) < 50) {
+          return 'Minimum Non-Veg price is ₹50/plate when $when';
+        }
+        return null;
       }
-      final maxExtraText = _maxExtraGuestsController.text.trim();
-      if (maxExtraText.isNotEmpty &&
-          (int.tryParse(maxExtraText) == null || int.parse(maxExtraText) < 0)) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Please enter valid max extra guests.')));
-        return false;
-      }
-      final extraFeeText = _extraGuestPriceController.text.trim();
-      if (extraFeeText.isNotEmpty &&
-          (double.tryParse(extraFeeText) == null ||
-              double.parse(extraFeeText) < 0)) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Please enter a valid extra guest fee.')));
-        return false;
-      }
-      if (_hasCook &&
-          (_cookPriceController.text.isEmpty ||
-              double.tryParse(_cookPriceController.text) == null ||
-              double.parse(_cookPriceController.text) <= 0)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please enter a valid cook price.')));
-        return false;
+
+      if (isEvent) {
+        final error = foodError('that package is selected');
+        if (error != null) return error;
+        if ((number(_priceController) ?? 0) < 100) {
+          return 'Minimum Venue Price is ₹100/day';
+        }
+      } else {
+        final minPrice = _pricingCycle == 'hourly' ? 10 : 100;
+        if (_unitsActive) {
+          final unitError = _unitsError();
+          if (unitError != null) return unitError;
+          if (!managing) {
+            final claim = _descriptionGuestError();
+            if (claim != null) return claim;
+          }
+          for (final u in _units) {
+            if ((number(u.price) ?? 0) < minPrice) {
+              return 'Minimum price for "${u.name.text.trim()}" is ₹$minPrice';
+            }
+          }
+        } else if ((number(_priceController) ?? 0) < minPrice) {
+          return 'Minimum price is ₹$minPrice';
+        }
+        if ((int.tryParse(_minStayController.text.trim()) ?? 0) < 1) {
+          return 'Minimum duration must be at least 1';
+        }
+        if (_hasCook) {
+          if ((number(_cookPriceController) ?? 0) <= 0) {
+            return 'Please specify a cook price per day';
+          }
+          final error = foodError('that food option is selected');
+          if (error != null) return error;
+        }
       }
     }
-    if (_currentStep == 3) {
-      if (_selectedAmenities.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Please select at least one amenity.')));
-        return false;
-      }
+    if (_currentStep == 3 && _selectedAmenities.isEmpty) {
+      return 'Select at least one amenity';
     }
     if (_currentStep == 4) {
-      if (_uploadedImages.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content:
-                Text('Please upload at least one photo of your property.')));
-        return false;
+      final youtube =
+          RegExp(r'(youtube\.com|youtu\.be)/', caseSensitive: false);
+      for (final link in [_youtubeShortController, _youtubeLongController]) {
+        final value = link.text.trim();
+        if (value.isNotEmpty && !youtube.hasMatch(value)) {
+          return 'YouTube links must be a youtube.com or youtu.be link';
+        }
+      }
+      if (_uploadedImages.length < 3) return 'Add at least 3 photos';
+      if (_uploadedImages.length > 15) return 'Maximum 15 photos allowed';
+      // every photo needs a category: guests see them grouped in "Spaces"
+      final missing = _uploadedImages.indexWhere((img) =>
+          img.split('#').length < 2 || img.split('#')[1].trim().isEmpty);
+      if (missing != -1) {
+        return 'Choose a category for photo ${missing + 1} (Exterior, Bedroom, Kitchen...)';
+      }
+      final urls = _uploadedImages.map((img) => img.split('#').first);
+      if (urls.toSet().length != urls.length) {
+        return 'Duplicate images detected. Please remove them.';
       }
     }
-    if (_currentStep == 5 && !_hasActiveSubscription()) {
+    return null;
+  }
+
+  bool _validateCurrentStep() {
+    final stepError = _stepError();
+    if (stepError != null) {
+      _showUploadError(stepError);
+      return false;
+    }
+    final mediaProblem = _currentStep == 4 ? _mediaProblem() : null;
+    if (mediaProblem != null) {
+      _showUploadError(mediaProblem);
+      return false;
+    }
+    if (_currentStep == 5 && _needsSubscription()) {
       if (_selectedSubscriptionPlanId == null) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Please select a subscription plan.')));
@@ -1565,10 +2026,6 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
 
   void _nextStep() {
     if (_validateCurrentStep()) {
-      if (_currentStep == 5) {
-        _submitPropertyListing();
-        return;
-      }
       setState(() {
         _currentStep++;
       });
@@ -1589,92 +2046,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
   void _savePropertyAsDraft() async {
     setState(() => _isSubmitting = true);
 
-    if (_category == 'event_venue') {
-      _venuePolicies['taxes'] = _taxesController.text.trim();
-      _venuePolicies['advance'] = _advanceController.text.trim();
-      _venuePolicies['rooms_count'] = _roomsCountController.text.trim();
-      _venuePolicies['room_price'] = _roomPriceController.text.trim();
-      _venuePolicies['parking_space'] = _parkingSpaceController.text.trim();
-    }
-
-    final payload = {
-      'title': _titleController.text.trim().isNotEmpty
-          ? _titleController.text.trim()
-          : 'Untitled Draft',
-      'description': _descController.text.trim(),
-      'property_type': _propertyType,
-      'category': _category,
-      'bhk_type': _bhkType,
-      'address': _addressController.text.trim(),
-      'city': _cityController.text.trim(),
-      'state': _stateController.text.trim(),
-      'pin_code': _pincodeController.text.trim(),
-      'latitude': _latitude,
-      'longitude': _longitude,
-      'google_maps_url': _mapsUrlController.text.trim().isNotEmpty
-          ? _mapsUrlController.text.trim()
-          : null,
-      'area_sqft': double.tryParse(_areaController.text) ?? 0.0,
-      'guest_size': _includedGuestCount(),
-      'max_guests': _totalGuestCapacity(),
-      'price_per_night': double.tryParse(_priceController.text) ?? 0.0,
-      'extra_guest_price': double.tryParse(_extraGuestPriceController.text),
-      'pricing_cycle': _pricingCycle,
-      'minimum_stay_days': int.tryParse(_minStayController.text) ?? 1,
-      'amenities': _selectedAmenities,
-      'images': _uploadedImages,
-      'video_url': _videoUrl,
-      'youtube_short_url': _youtubeShortController.text.trim().isNotEmpty
-          ? _youtubeShortController.text.trim()
-          : null,
-      'youtube_long_url': _youtubeLongController.text.trim().isNotEmpty
-          ? _youtubeLongController.text.trim()
-          : null,
-      'house_rules': _category == 'event_venue'
-          ? jsonEncode(_venuePolicies)
-          : (_rulesControllers
-                  .map((c) => c.text.trim())
-                  .where((t) => t.isNotEmpty)
-                  .join('\n')
-                  .isNotEmpty
-              ? _rulesControllers
-                  .map((c) => c.text.trim())
-                  .where((t) => t.isNotEmpty)
-                  .join('\n')
-              : (_category == 'commercial'
-                  ? 'Please follow the office decorum.'
-                  : 'Please keep the space clean.')),
-      'pet_friendly': _petFriendly,
-      'smoking_allowed': _smokingAllowed,
-      'instant_booking': true,
-      'booking_mode': 'INSTANT_BOOK',
-      'has_cook': _hasCook,
-      'cook_price': _hasCook && _cookPriceController.text.isNotEmpty
-          ? double.tryParse(_cookPriceController.text)
-          : null,
-      'has_self_cook': _hasSelfCook,
-      'has_taxi': _hasTaxi,
-      'veg_price': _category == 'event_venue'
-          ? double.tryParse(_vegPriceController.text)
-          : null,
-      'non_veg_price': _category == 'event_venue'
-          ? double.tryParse(_nonVegPriceController.text)
-          : null,
-      'packages': _category == 'event_venue'
-          ? [
-              {
-                'type': 'veg',
-                'items': Map.fromEntries(_vegPackageItems
-                    .map((item) => MapEntry(item.name, item.count.toString()))),
-              },
-              {
-                'type': 'non_veg',
-                'items': Map.fromEntries(_nonVegPackageItems
-                    .map((item) => MapEntry(item.name, item.count.toString()))),
-              }
-            ]
-          : null,
-    };
+    final payload = _buildPayload(draft: true);
 
     String? createdPropertyId;
     if (_createdPropertyId != null) {
@@ -1712,92 +2084,15 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
   }
 
   void _submitPropertyListing() async {
+    final claim = _isManageMode ? null : _descriptionGuestError();
+    final mediaProblem = claim ?? _mediaProblem();
+    if (mediaProblem != null) {
+      _showUploadError(mediaProblem);
+      return;
+    }
     setState(() => _isSubmitting = true);
 
-    if (_category == 'event_venue') {
-      _venuePolicies['taxes'] = _taxesController.text.trim();
-      _venuePolicies['advance'] = _advanceController.text.trim();
-      _venuePolicies['rooms_count'] = _roomsCountController.text.trim();
-      _venuePolicies['room_price'] = _roomPriceController.text.trim();
-      _venuePolicies['parking_space'] = _parkingSpaceController.text.trim();
-    }
-
-    final payload = {
-      'title': _titleController.text.trim(),
-      'description': _descController.text.trim(),
-      'property_type': _propertyType,
-      'category': _category,
-      'bhk_type': _bhkType,
-      'address': _addressController.text.trim(),
-      'city': _cityController.text.trim(),
-      'state': _stateController.text.trim(),
-      'pin_code': _pincodeController.text.trim(),
-      'latitude': _latitude,
-      'longitude': _longitude,
-      'google_maps_url': _mapsUrlController.text.trim().isNotEmpty
-          ? _mapsUrlController.text.trim()
-          : null,
-      'area_sqft': double.parse(_areaController.text),
-      'guest_size': _includedGuestCount(),
-      'max_guests': _totalGuestCapacity(),
-      'price_per_night': double.parse(_priceController.text),
-      'extra_guest_price': double.tryParse(_extraGuestPriceController.text),
-      'pricing_cycle': _pricingCycle,
-      'minimum_stay_days': int.tryParse(_minStayController.text) ?? 1,
-      'amenities': _selectedAmenities,
-      'images': _uploadedImages,
-      'video_url': _videoUrl,
-      'youtube_short_url': _youtubeShortController.text.trim().isNotEmpty
-          ? _youtubeShortController.text.trim()
-          : null,
-      'youtube_long_url': _youtubeLongController.text.trim().isNotEmpty
-          ? _youtubeLongController.text.trim()
-          : null,
-      'house_rules': _category == 'event_venue'
-          ? jsonEncode(_venuePolicies)
-          : (_rulesControllers
-                  .map((c) => c.text.trim())
-                  .where((t) => t.isNotEmpty)
-                  .join('\n')
-                  .isNotEmpty
-              ? _rulesControllers
-                  .map((c) => c.text.trim())
-                  .where((t) => t.isNotEmpty)
-                  .join('\n')
-              : (_category == 'commercial'
-                  ? 'Please follow the office decorum.'
-                  : 'Please keep the space clean.')),
-      'pet_friendly': _petFriendly,
-      'smoking_allowed': _smokingAllowed,
-      'instant_booking': true,
-      'booking_mode': 'INSTANT_BOOK',
-      'has_cook': _hasCook,
-      'cook_price': _hasCook && _cookPriceController.text.isNotEmpty
-          ? double.tryParse(_cookPriceController.text)
-          : null,
-      'has_self_cook': _hasSelfCook,
-      'has_taxi': _hasTaxi,
-      'veg_price': _category == 'event_venue'
-          ? double.tryParse(_vegPriceController.text)
-          : null,
-      'non_veg_price': _category == 'event_venue'
-          ? double.tryParse(_nonVegPriceController.text)
-          : null,
-      'packages': _category == 'event_venue'
-          ? [
-              {
-                'type': 'veg',
-                'items': Map.fromEntries(_vegPackageItems
-                    .map((item) => MapEntry(item.name, item.count.toString()))),
-              },
-              {
-                'type': 'non_veg',
-                'items': Map.fromEntries(_nonVegPackageItems
-                    .map((item) => MapEntry(item.name, item.count.toString()))),
-              }
-            ]
-          : null,
-    };
+    final payload = _buildPayload(draft: false);
 
     String? createdPropertyId;
     if (_createdPropertyId != null) {
@@ -1825,16 +2120,29 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
         return;
       }
 
+      if (_isManageMode) {
+        await _clearDraft();
+        if (!mounted) return;
+        setState(() => _isSubmitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Property manage details saved successfully.')));
+        Navigator.pop(context, true);
+        return;
+      }
+
       try {
         final propProvider =
             Provider.of<PropertyProvider>(context, listen: false);
 
-        if (_hasActiveSubscription()) {
+        // Re-read the policy so a stale screen cannot start a payment.
+        await _loadListingPolicy();
+        if (!_needsSubscription()) {
           final verificationSuccess =
               await propProvider.submitForVerification(createdPropertyId);
           setState(() => _isSubmitting = false);
 
           if (verificationSuccess) {
+            await _clearDraft();
             if (mounted) {
               _showFinalSuccessDialog(alreadySubscribed: true);
             }
@@ -1854,9 +2162,12 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
         final selectedPlan = _selectedSubscriptionPlan();
         if (selectedPlan == null || _selectedSubscriptionPlanId == null) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please select a subscription plan.')),
+            const SnackBar(
+                content: Text(
+                    'Subscription payments are enabled. Return to the Subscription step and select a plan.')),
           );
-          if (mounted) setState(() => _currentStep = 5);
+          setState(() => _currentStep = 5);
+          _loadSubscriptionOptions();
           return;
         }
 
@@ -2227,7 +2538,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                                               '₹${summaryTotal.toStringAsFixed(0)}',
                                               style: const TextStyle(
                                                 color: AppTheme.primary,
-                                                fontWeight: FontWeight.w900,
+                                                fontWeight: FontWeight.w700,
                                                 fontSize: 20,
                                               ),
                                             ),
@@ -2697,6 +3008,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
         return;
       }
 
+      _paidNow = true;
       final verificationSuccess =
           await propProvider.submitForVerification(propertyId);
 
@@ -2756,7 +3068,9 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  alreadySubscribed ? 'Listing Updated!' : 'Listing Submitted!',
+                  alreadySubscribed && _hasActiveSubscription()
+                      ? 'Listing submitted!'
+                      : 'Listing submitted!',
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 20,
@@ -2766,7 +3080,9 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                 const SizedBox(height: 12),
                 Text(
                   alreadySubscribed
-                      ? 'Your property details have been updated successfully and submitted for verification.'
+                      ? (_hasActiveSubscription()
+                          ? 'Our Relationship Manager will review the listing, validate the details and notify you once it goes live. Typical review time is within 48 hours.'
+                          : 'Our Relationship Manager will review the listing, validate the details and notify you once it goes live. Typical review time is within 48 hours.')
                       : 'Property payment successful and listing submitted for verification. An invoice has been emailed to:',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -2831,7 +3147,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       child: Text(
         label.toUpperCase(),
         style: const TextStyle(
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w600,
           color: AppTheme.charcoalLight,
           fontSize: 11,
           letterSpacing: 0,
@@ -2894,18 +3210,20 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     final category = _normalizePlanValue(plan['property_category']);
     final propertyType = _normalizePlanValue(plan['property_type']);
     final bhk = _normalizePlanValue(plan['bhk_type']);
-    final targetPlanType = _targetSubscriptionPlanType();
-    if (planType != null && planType != targetPlanType) return false;
     if (category != null && category != _category.toLowerCase()) return false;
-    if (propertyType != null && propertyType != _propertyType.toLowerCase())
+    if (propertyType != null && propertyType != _propertyType.toLowerCase()) {
       return false;
-    if (bhk != null && bhk != _bhkType.toLowerCase()) return false;
-    return _sqftRangeMatches(plan['sqft_range'], _selectedAreaSqft());
+    }
+    return _subscriptionTargets().any((target) =>
+        (planType == null ||
+            planType == _targetSubscriptionPlanType(target.bhk)) &&
+        (bhk == null || bhk == target.bhk.toLowerCase()) &&
+        _sqftRangeMatches(plan['sqft_range'], target.area));
   }
 
-  String _targetSubscriptionPlanType() {
+  String _targetSubscriptionPlanType(String bhkType) {
     if (_category == 'commercial') return 'commercial';
-    if (_category == 'event_venue') return 'banquet';
+    if (_category == 'event_venue') return 'event_venue';
 
     const bhkPlanMap = {
       'studio': 'studio',
@@ -2915,7 +3233,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       '4bhk': '4bhk',
       '5bhk': '4bhk_plus',
     };
-    return bhkPlanMap[_bhkType.toLowerCase()] ?? '1bhk';
+    return bhkPlanMap[bhkType.toLowerCase()] ?? '1bhk';
   }
 
   String _subscriptionSelectionLabel() {
@@ -3022,12 +3340,14 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Step ${_currentStep + 1} of ${_stepHeaders.length}: ${_stepHeaders[_currentStep]['title']}',
-                style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                    color: AppTheme.charcoal),
+              Expanded(
+                child: Text(
+                  'Step ${_currentStep + 1} of ${_stepHeaders.length}: ${_stepHeaders[_currentStep]['title']}',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      color: AppTheme.charcoal),
+                ),
               ),
             ],
           ),
@@ -3104,7 +3424,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildFieldLabel('Property Type'),
+                  _buildFieldLabel('Property type'),
                   _buildBasicSelector(
                     value: _propertyType,
                     title: 'Select Property Type',
@@ -3142,7 +3462,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           ],
         ),
         const SizedBox(height: 8),
-        _buildFieldLabel('Area (sqft)'),
+        _buildFieldLabel('Area (sq.ft)'),
         TextFormField(
           controller: _areaController,
           keyboardType: TextInputType.number,
@@ -3151,40 +3471,15 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildFieldLabel('Min Guests'),
-                  TextFormField(
-                    controller: _minGuestsController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      hintText: 'e.g., 1',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildFieldLabel('Max Guests'),
-                  TextFormField(
-                    controller: _maxGuestsController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      hintText: 'e.g., 6',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        _buildFieldLabel(_category == 'commercial'
+            ? 'Maximum staff'
+            : _category == 'event_venue'
+                ? 'Maximum guest capacity'
+                : 'Maximum guests'),
+        TextFormField(
+          controller: _maxGuestsController,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(hintText: 'e.g., 6'),
         ),
         const SizedBox(height: 8),
         Row(
@@ -3205,9 +3500,9 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     icon: const Icon(Icons.auto_awesome, size: 12),
-                    label: const Text('GENERATE WITH AI',
+                    label: const Text('Generate with AI',
                         style: TextStyle(
-                            fontSize: 10, fontWeight: FontWeight.w800)),
+                            fontSize: 10, fontWeight: FontWeight.w600)),
                     onPressed: _generateAIDescription,
                   ),
           ],
@@ -3225,15 +3520,21 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
   }
 
   Widget _buildStepLocation(TextTheme textTheme) {
+    // GPS, a maps link or a restored draft changed the location: show it
+    if (_shownLatitude != _latitude) {
+      _shownLatitude = _latitude;
+      _latController.text = _latitude?.toString() ?? '';
+    }
+    if (_shownLongitude != _longitude) {
+      _shownLongitude = _longitude;
+      _lngController.text = _longitude?.toString() ?? '';
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Where is your place?',
+        Text('Where is it?',
             style: textTheme.displayMedium?.copyWith(fontSize: 20)),
         const SizedBox(height: 4),
-        const Text(
-            'Enter location coordinates or address info to assist guests.',
-            style: TextStyle(fontSize: 13, color: AppTheme.charcoalLight)),
         const SizedBox(height: 16),
         GestureDetector(
           onTap: _isDetectingLocation ? null : _detectCurrentLocation,
@@ -3262,7 +3563,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Detect Current Location',
+                        'Use Current Location',
                         style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 13,
@@ -3286,7 +3587,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        _buildFieldLabel('Street Address'),
+        _buildFieldLabel('Street address'),
         TextFormField(
           controller: _addressController,
           decoration: const InputDecoration(
@@ -3328,16 +3629,47 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           ],
         ),
         const SizedBox(height: 8),
-        _buildFieldLabel('Pincode'),
+        _buildFieldLabel('Pin code'),
         TextFormField(
+          key: const Key('location-pincode'),
           controller: _pincodeController,
           keyboardType: TextInputType.number,
+          onChanged: _onPincodeChanged,
           decoration: const InputDecoration(
             hintText: '6 digit postal code',
           ),
         ),
+        if (_fetchingPincode)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text('Fetching location details...',
+                style:
+                    TextStyle(fontSize: 12, color: AppTheme.charcoalLight)),
+          ),
+        if (_pincodeError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(_pincodeError!,
+                style: const TextStyle(fontSize: 12, color: Colors.red)),
+          ),
+        if (_localities.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _buildFieldLabel('Select Area / Locality / Post Office'),
+          DropdownButtonFormField<String>(
+            key: const Key('location-locality'),
+            isExpanded: true,
+            hint: const Text('-- Select Locality --'),
+            items: [
+              for (final locality in _localities)
+                DropdownMenuItem(value: locality, child: Text(locality)),
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => _addressController.text = v);
+            },
+          ),
+        ],
         const SizedBox(height: 8),
-        _buildFieldLabel('Google Maps Link (Optional)'),
+        _buildFieldLabel('Google Maps URL'),
         TextFormField(
           controller: _mapsUrlController,
           onChanged: _onMapsUrlChanged,
@@ -3361,30 +3693,543 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                   ),
           ),
         ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: AppTheme.stone,
-            borderRadius: BorderRadius.circular(8),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildFieldLabel('Latitude (If Applicable)'),
+                  TextFormField(
+                    key: const Key('location-lat'),
+                    controller: _latController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true, signed: true),
+                    onChanged: (_) => _onCoordinateTyped(),
+                    decoration: const InputDecoration(hintText: '15.5736'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildFieldLabel('Longitude (If Applicable)'),
+                  TextFormField(
+                    key: const Key('location-lng'),
+                    controller: _lngController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true, signed: true),
+                    onChanged: (_) => _onCoordinateTyped(),
+                    decoration: const InputDecoration(hintText: '73.7407'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBookingAndUnitsSection(bool isEventVenue) {
+    Widget choice(String label, bool active, VoidCallback onTap) {
+      return Expanded(
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: active ? const Color(0xFF1B1924) : Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                  color: active ? const Color(0xFF1B1924) : AppTheme.border),
+            ),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: active ? Colors.white : AppTheme.charcoal)),
           ),
-          child: Row(
+        ),
+      );
+    }
+
+    Future<void> pickTime(bool checkIn) async {
+      final current = checkIn ? _checkInTime : _checkOutTime;
+      final parts = current.split(':');
+      final picked = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay(
+            hour: int.tryParse(parts.first) ?? 12,
+            minute: parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0),
+      );
+      if (picked == null) return;
+      final text =
+          '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+      setState(() => checkIn ? _checkInTime = text : _checkOutTime = text);
+    }
+
+    Widget timeField(String label, String value, bool checkIn) {
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => pickTime(checkIn),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: const TextStyle(
+                        fontSize: 11, color: AppTheme.charcoalLight)),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    const Icon(Icons.access_time, size: 16),
+                    const SizedBox(width: 6),
+                    Text(value,
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildFieldLabel('Booking mode'),
+        Row(
+          children: [
+            choice('Instant booking', _instantBooking,
+                () => setState(() => _instantBooking = true)),
+            const SizedBox(width: 10),
+            choice('Host approval', !_instantBooking,
+                () => setState(() => _instantBooking = false)),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _instantBooking
+              ? 'Guests are confirmed as soon as they pay.'
+              : 'You approve each request within 24 hours; guests pay after approval.',
+          style: const TextStyle(fontSize: 12, color: AppTheme.charcoalLight),
+        ),
+        if (!isEventVenue) ...[
+          const SizedBox(height: 16),
+          _buildFieldLabel('Check-in and check-out time'),
+          Row(
             children: [
-              const Icon(Icons.pin_drop, color: AppTheme.primary, size: 18),
+              timeField('Check-in', _checkInTime, true),
+              const SizedBox(width: 10),
+              timeField('Check-out', _checkOutTime, false),
+            ],
+          ),
+          const SizedBox(height: 18),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _hasUnits,
+            activeColor: const Color(0xFF1B1924),
+            onChanged: (v) => setState(() {
+              _hasUnits = v;
+              if (v && _units.isEmpty) _units.add(_UnitDraft.blank(_bhkTypesByCategory[_category]?.first['value'] ?? ''));
+            }),
+            title: const Text('Property with units',
+                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+            subtitle: const Text(
+                'Rooms, flats or offices guests book one by one, each with its own price and tier.',
+                style: TextStyle(fontSize: 12)),
+          ),
+          if (_hasUnits) ...[
+            for (var i = 0; i < _units.length; i++) _buildUnitCard(i),
+            if (_units.isNotEmpty) _buildClassPhotos(),
+            OutlinedButton.icon(
+              onPressed: () => setState(() {
+                final blank = _UnitDraft.blank(_bhkTypesByCategory[_category]?.first['value'] ?? '');
+                blank.images.addAll(_classPhotos('standard'));
+                _units.add(blank);
+              }),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Add a unit'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF1B1924),
+                side: const BorderSide(color: AppTheme.border),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+                'The listing shows "Starting from" the lowest unit price. Weekend and festival price rules apply to every unit.',
+                style:
+                    TextStyle(fontSize: 12, color: AppTheme.charcoalLight)),
+          ],
+        ],
+      ],
+    );
+  }
+
+  String _unitPhotoBusy = '';
+
+  /// Classes the host typed on any unit (beyond Standard / Deluxe / Premium).
+  List<String> _customUnitClasses() {
+    final out = <String>[];
+    for (final u in _units) {
+      if (u.tier.isNotEmpty && !_unitTiers.contains(u.tier) && !out.contains(u.tier)) {
+        out.add(u.tier);
+      }
+    }
+    return out;
+  }
+
+  Future<void> _addCustomUnitClass(_UnitDraft u) async {
+    final controller = TextEditingController();
+    final label = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add your own class'),
+        content: TextField(
+          controller: controller,
+          maxLength: 24,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'e.g. Suite, Villa wing'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+              child: const Text('Add')),
+        ],
+      ),
+    );
+    if (label != null && label.isNotEmpty) setState(() => _moveUnitToClass(u, label));
+  }
+
+  // Photos belong to a class (Deluxe, Premium...): upload once, every unit of that class shows them.
+  String _classOf(_UnitDraft u) => u.tier.isEmpty ? 'standard' : u.tier;
+
+  List<String> _classPhotos(String cls) {
+    for (final u in _units) {
+      if (_classOf(u) == cls && u.images.isNotEmpty) return u.images;
+    }
+    return <String>[];
+  }
+
+  void _setClassPhotos(String cls, List<String> images) {
+    for (final u in _units) {
+      if (_classOf(u) == cls) {
+        u.images
+          ..clear()
+          ..addAll(images);
+      }
+    }
+  }
+
+  /// A unit moved to another class takes that class's photos.
+  void _moveUnitToClass(_UnitDraft u, String tier) {
+    u.tier = tier;
+    final others = _units.where((o) => !identical(o, u) && _classOf(o) == _classOf(u));
+    final source = others.where((o) => o.images.isNotEmpty);
+    u.images
+      ..clear()
+      ..addAll(source.isEmpty ? const <String>[] : source.first.images);
+  }
+
+  List<String> _unitClassKeys() {
+    const order = ['standard', 'deluxe', 'premium'];
+    final keys = <String>{for (final u in _units) _classOf(u)}.toList();
+    keys.sort((a, b) {
+      final ia = order.indexOf(a), ib = order.indexOf(b);
+      return (ia == -1 ? 99 : ia).compareTo(ib == -1 ? 99 : ib);
+    });
+    return keys;
+  }
+
+  /// Picks photos for one class and uploads them straight away (same endpoint the website uses).
+  Future<void> _pickClassPhotos(String cls) async {
+    final existing = List<String>.from(_classPhotos(cls));
+    final room = 10 - existing.length;
+    if (room <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Each class can have up to 10 photos')));
+      return;
+    }
+    final picked = await ImagePicker().pickMultiImage(imageQuality: 85);
+    if (picked.isEmpty) return;
+    setState(() => _unitPhotoBusy = cls);
+    try {
+      for (final file in picked.take(room)) {
+        final form = FormData.fromMap({
+          'file': MultipartFile.fromBytes(await file.readAsBytes(),
+              filename: file.name),
+        });
+        final res = await ApiService().dio.post('/upload/image', data: form);
+        final url = res.data['url']?.toString();
+        if (url != null && url.isNotEmpty && !existing.contains(url)) {
+          existing.add(url);
+        }
+      }
+      _setClassPhotos(cls, existing);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Photo upload failed. Please try again.')));
+      }
+    }
+    if (mounted) setState(() => _unitPhotoBusy = '');
+  }
+
+  /// "Room photos": one block per class, shared by every room of that class.
+  Widget _buildClassPhotos() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        const Text('Room photos',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        const Text(
+            'Add photos once for each class. Every room of that class shows the same photos, so Deluxe photos appear on all your Deluxe rooms.',
+            style: TextStyle(fontSize: 12, color: AppTheme.charcoalLight)),
+        const SizedBox(height: 10),
+        for (final cls in _unitClassKeys())
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                    '${cls[0].toUpperCase()}${cls.substring(1)} · ${_units.where((u) => _classOf(u) == cls).length} room(s)',
+                    style: const TextStyle(
+                        fontSize: 13.5, fontWeight: FontWeight.w700)),
+                Text(
+                    _units
+                        .where((u) => _classOf(u) == cls)
+                        .map((u) => u.name.text.trim().isEmpty ? 'Unnamed' : u.name.text.trim())
+                        .join(', '),
+                    style: const TextStyle(
+                        fontSize: 11, color: AppTheme.charcoalLight)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var i = 0; i < _classPhotos(cls).length; i++)
+                      Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.network(
+                              AppConfig.resolveImageUrl(_classPhotos(cls)[i]),
+                              width: 66,
+                              height: 66,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                  width: 66,
+                                  height: 66,
+                                  color: Colors.grey.shade200),
+                            ),
+                          ),
+                          Positioned(
+                            top: 2,
+                            right: 2,
+                            child: GestureDetector(
+                              onTap: () => setState(() {
+                                final next = List<String>.from(_classPhotos(cls))
+                                  ..removeAt(i);
+                                _setClassPhotos(cls, next);
+                              }),
+                              child: Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: const BoxDecoration(
+                                    color: Colors.white, shape: BoxShape.circle),
+                                child: Icon(Icons.close,
+                                    size: 12, color: Colors.red.shade700),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    GestureDetector(
+                      onTap: _unitPhotoBusy == cls
+                          ? null
+                          : () => _pickClassPhotos(cls),
+                      child: Container(
+                        width: 66,
+                        height: 66,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppTheme.border),
+                          color: const Color(0xFFF7F7F7),
+                        ),
+                        child: _unitPhotoBusy == cls
+                            ? const Center(
+                                child: SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2)))
+                            : const Icon(Icons.add_a_photo_outlined,
+                                color: AppTheme.charcoalLight),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildUnitCard(int index) {
+    final u = _units[index];
+    final bhkOptions = _bhkTypesByCategory[_category] ?? const [];
+    InputDecoration deco(String hint, {String? prefix}) => InputDecoration(
+          hintText: hint,
+          prefixText: prefix,
+          isDense: true,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        );
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('Unit ${index + 1}',
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w700)),
+              ),
+              if (_units.length > 1)
+                IconButton(
+                  constraints: const BoxConstraints(),
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.delete_outline,
+                      color: Colors.redAccent, size: 20),
+                  onPressed: () => setState(() {
+                    _units[index].dispose();
+                    _units.removeAt(index);
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+              controller: u.name, decoration: deco('Unit name, e.g. Deluxe Room 101')),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                    controller: u.area,
+                    keyboardType: TextInputType.number,
+                    decoration: deco('Area sq.ft')),
+              ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  'Geo Coordinates: ${_latitude.toStringAsFixed(4)}, ${_longitude.toStringAsFixed(4)}',
-                  style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.charcoalLight),
+                child: TextFormField(
+                    controller: u.guests,
+                    keyboardType: TextInputType.number,
+                    decoration: deco('Max guests')),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (bhkOptions.isNotEmpty)
+            DropdownButtonFormField<String>(
+              value: bhkOptions.any((o) => o['value'] == u.bhk) ? u.bhk : null,
+              isExpanded: true,
+              decoration: deco('Size'),
+              items: [
+                for (final o in bhkOptions)
+                  DropdownMenuItem(value: o['value'], child: Text(o['label']!)),
+              ],
+              onChanged: (v) => setState(() => u.bhk = v ?? ''),
+            ),
+          const SizedBox(height: 10),
+          const Text('Class',
+              style: TextStyle(fontSize: 11, color: AppTheme.charcoalLight)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final t in [..._unitTiers, ..._customUnitClasses()])
+                GestureDetector(
+                  onTap: () => setState(() => _moveUnitToClass(u, t)),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: u.tier == t ? const Color(0xFF1B1924) : Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                          color: u.tier == t
+                              ? const Color(0xFF1B1924)
+                              : AppTheme.border),
+                    ),
+                    child: Text('${t[0].toUpperCase()}${t.substring(1)}',
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: u.tier == t ? Colors.white : AppTheme.charcoal)),
+                  ),
+                ),
+              GestureDetector(
+                onTap: () => _addCustomUnitClass(u),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppTheme.border),
+                  ),
+                  child: const Text('+ Your own class',
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.charcoal)),
                 ),
               ),
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: 10),
+          TextFormField(
+              controller: u.price,
+              keyboardType: TextInputType.number,
+              decoration: deco(_category == 'commercial' || _category == 'event_venue' ? 'Price per ${PropertyModel.unitFor(_category == 'commercial' ? _pricingCycle : '', residential: false)}' : 'Price per night', prefix: '\u20b9 ')),
+        ],
+      ),
     );
   }
 
@@ -3398,6 +4243,8 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       pricingCycleItems = const [
         DropdownMenuItem(value: 'day', child: Text('Per Day')),
         DropdownMenuItem(value: 'hourly', child: Text('Hourly')),
+        DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
+        DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
       ];
     } else {
       // event_venue
@@ -3412,8 +4259,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     } else if (_category == 'event_venue' && _pricingCycle != 'day') {
       _pricingCycle = 'day';
     } else if (_category == 'commercial' &&
-        _pricingCycle != 'day' &&
-        _pricingCycle != 'hourly') {
+        !const {'day', 'hourly', 'weekly', 'monthly'}.contains(_pricingCycle)) {
       _pricingCycle = 'day';
     }
 
@@ -3422,52 +4268,37 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Pricing & Reservation Rules',
+        Text('Pricing & rules',
             style: textTheme.displayMedium?.copyWith(fontSize: 20)),
         const SizedBox(height: 4),
-        const Text(
-            'Configure nightly rate, minimum duration, and booking policies.',
-            style: TextStyle(fontSize: 13, color: AppTheme.charcoalLight)),
+        const SizedBox(height: 20),
+        _buildBookingAndUnitsSection(isEventVenue),
         const SizedBox(height: 20),
         if (isEventVenue) ...[
-          // Veg & Non-Veg plate prices side-by-side
-          Row(
+          _buildFieldLabel('Food Option (Select exactly one)'),
+          Wrap(
+            spacing: 8,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildFieldLabel('Veg Price (Per Plate ₹)'),
-                    TextFormField(
-                      controller: _vegPriceController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        prefixText: '₹ ',
-                        hintText: 'e.g., 1200',
-                      ),
-                    ),
-                  ],
+              for (final option in const {
+                'veg': 'Veg Only',
+                'non_veg': 'Non-Veg Only',
+                'both': 'Both Veg & Non-Veg',
+              }.entries)
+                ChoiceChip(
+                  label: Text(option.value),
+                  selected: _foodType == option.key,
+                  onSelected: (_) => setState(() {
+                    _foodType = option.key;
+                    _hasVeg = option.key != 'non_veg';
+                    _hasNonVeg = option.key != 'veg';
+                    if (!_hasVeg) _vegPriceController.clear();
+                    if (!_hasNonVeg) _nonVegPriceController.clear();
+                  }),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildFieldLabel('Non-Veg Price (Per Plate ₹)'),
-                    TextFormField(
-                      controller: _nonVegPriceController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        prefixText: '₹ ',
-                        hintText: 'e.g., 1500',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
+          const SizedBox(height: 8),
+          ..._platePriceFields(),
           const SizedBox(height: 12),
 
           // Venue Price per day & Cycle side-by-side
@@ -3477,7 +4308,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildFieldLabel('Venue Price Per Day (₹)'),
+                    _buildFieldLabel('Venue Price per day (₹)'),
                     TextFormField(
                       controller: _priceController,
                       keyboardType: TextInputType.number,
@@ -3494,7 +4325,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildFieldLabel('Pricing Cycle'),
+                    _buildFieldLabel('Pricing unit'),
                     DropdownButtonFormField<String>(
                       value: _pricingCycle,
                       isExpanded: true,
@@ -3515,23 +4346,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           _buildFieldLabel('Package Details (Veg & Non-Veg Inclusions)'),
           const SizedBox(height: 10),
 
-          // Veg package customizer
-          _buildPackageCustomizer(
-            'veg',
-            _vegPackageItems,
-            Colors.green.shade50,
-            Colors.green.shade900,
-            AppTheme.white,
-          ),
-
-          // Non-Veg package customizer
-          _buildPackageCustomizer(
-            'non_veg',
-            _nonVegPackageItems,
-            Colors.red.shade50,
-            Colors.red.shade900,
-            AppTheme.white,
-          ),
+          ..._packageEditors(),
         ] else ...[
           // Standard Price & Cycle input
           Row(
@@ -3557,7 +4372,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildFieldLabel('Pricing Cycle'),
+                    _buildFieldLabel('Pricing unit'),
                     DropdownButtonFormField<String>(
                       value: _pricingCycle,
                       isExpanded: true,
@@ -3583,12 +4398,15 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildFieldLabel('Max Extra Guests'),
+                    _buildFieldLabel(_category == 'commercial'
+                        ? 'Per person/staff price'
+                        : 'Per person price'),
                     TextFormField(
-                      controller: _maxExtraGuestsController,
+                      controller: _perPersonPriceController,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        hintText: 'e.g., 2',
+                        prefixText: '₹ ',
+                        hintText: '0',
                       ),
                     ),
                   ],
@@ -3599,7 +4417,9 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildFieldLabel('Extra Guest Fee'),
+                    _buildFieldLabel(_category == 'commercial'
+                        ? 'Extra person/staff price'
+                        : 'Extra person price'),
                     TextFormField(
                       controller: _extraGuestPriceController,
                       keyboardType: TextInputType.number,
@@ -3614,7 +4434,13 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          _buildFieldLabel('Minimum Stay (Duration)'),
+          _buildFieldLabel(_category != 'commercial'
+              ? 'Minimum stay (nights)'
+              : 'Minimum duration (${const {
+                  'hourly': 'hours',
+                  'weekly': 'weeks',
+                  'monthly': 'months'
+                }[_pricingCycle] ?? 'days'})'),
           TextFormField(
             controller: _minStayController,
             keyboardType: TextInputType.number,
@@ -3624,8 +4450,8 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           ),
           const SizedBox(height: 8),
           _buildFieldLabel(_category == 'commercial'
-              ? 'Office Rules / Terms (Optional)'
-              : 'House Rules / Terms (Optional)'),
+              ? 'House rules'
+              : 'House rules'),
           const SizedBox(height: 6),
           ListView.builder(
             shrinkWrap: true,
@@ -3702,12 +4528,12 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           ),
           const SizedBox(height: 16),
           _buildCustomSwitchRow(
-            'Pet Friendly',
+            'Pet-friendly',
             _petFriendly,
             (val) => setState(() => _petFriendly = val),
           ),
           _buildCustomSwitchRow(
-            'Smoking Allowed',
+            'Smoking allowed',
             _smokingAllowed,
             (val) => setState(() => _smokingAllowed = val),
           ),
@@ -3723,7 +4549,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           ),
           const SizedBox(height: 8),
           _buildCustomSwitchRow(
-            'Cook Service Available',
+            'Cook service available at property',
             _hasCook,
             (val) => setState(() {
               _hasCook = val;
@@ -3741,10 +4567,25 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                 hintText: 'e.g., 500',
               ),
             ),
+            const SizedBox(height: 12),
+            _buildFieldLabel('Food / Catering Menu Options (Veg/Non-Veg Packages)'),
+            _buildCustomSwitchRow('Vegetarian Food Available', _hasVeg,
+                (val) => setState(() {
+                      _hasVeg = val;
+                      if (!val) _vegPriceController.clear();
+                    })),
+            _buildCustomSwitchRow('Non-Vegetarian Food Available', _hasNonVeg,
+                (val) => setState(() {
+                      _hasNonVeg = val;
+                      if (!val) _nonVegPriceController.clear();
+                    })),
+            ..._platePriceFields(),
+            const SizedBox(height: 8),
+            ..._packageEditors(),
           ],
           const SizedBox(height: 8),
           _buildCustomSwitchRow(
-            'Self Cooking Option Available',
+            'Self cooking option available (Guests can cook themselves)',
             _hasSelfCook,
             (val) => setState(() {
               _hasSelfCook = val;
@@ -3762,6 +4603,31 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       ],
     );
   }
+
+  List<Widget> _platePriceFields() => [
+        for (final field in [
+          if (_hasVeg) ('Veg Price (per plate ₹)', _vegPriceController),
+          if (_hasNonVeg)
+            ('Non-Veg Price (per plate ₹)', _nonVegPriceController),
+        ]) ...[
+          _buildFieldLabel(field.$1),
+          TextFormField(
+            controller: field.$2,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(prefixText: '₹ '),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ];
+
+  List<Widget> _packageEditors() => [
+        if (_hasVeg)
+          _buildPackageCustomizer('veg', _vegPackageItems,
+              Colors.green.shade50, Colors.green.shade900, AppTheme.white),
+        if (_hasNonVeg)
+          _buildPackageCustomizer('non_veg', _nonVegPackageItems,
+              Colors.red.shade50, Colors.red.shade900, AppTheme.white),
+      ];
 
   Widget _buildPackageCustomizer(String type, List<PackageItem> items,
       Color headerColor, Color headerTextColor, Color bgColor) {
@@ -4048,19 +4914,39 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              timeStr.isNotEmpty ? timeStr : '- : -',
-              style: const TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.charcoal,
-                  fontWeight: FontWeight.bold),
+            Expanded(
+              child: Text(
+                timeStr.isNotEmpty ? timeStr : 'Select time',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 13.5,
+                    color: timeStr.isNotEmpty
+                        ? AppTheme.charcoal
+                        : AppTheme.charcoalMuted,
+                    fontWeight: FontWeight.w600),
+              ),
             ),
             const Icon(Icons.access_time,
-                size: 14, color: AppTheme.charcoalLight),
+                size: 17, color: AppTheme.charcoalLight),
           ],
         ),
       ),
     );
+  }
+
+  void _addCustomAmenity() {
+    final raw = _customAmenityController.text.trim();
+    if (raw.isEmpty) return;
+    final slug = raw
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    if (slug.isEmpty) return;
+    final value = 'custom_$slug'; // same format as the website
+    setState(() {
+      if (!_selectedAmenities.contains(value)) _selectedAmenities.add(value);
+      _customAmenityController.clear();
+    });
   }
 
   Widget _buildStepAmenities(TextTheme textTheme) {
@@ -4069,11 +4955,9 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Select Amenities',
+        Text('What amenities do you offer?',
             style: textTheme.displayMedium?.copyWith(fontSize: 20)),
         const SizedBox(height: 4),
-        const Text('Mark what features are available at your listing.',
-            style: TextStyle(fontSize: 13, color: AppTheme.charcoalLight)),
         const SizedBox(height: 20),
         Wrap(
           spacing: 10,
@@ -4110,6 +4994,57 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
             );
           }).toList(),
         ),
+        const SizedBox(height: 18),
+        const Text('Add custom amenity',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextFormField(
+                controller: _customAmenityController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  hintText: 'e.g. Bonfire, Telescope',
+                  isDense: true,
+                ),
+                onFieldSubmitted: (_) => _addCustomAmenity(),
+              ),
+            ),
+            const SizedBox(width: 10),
+            ElevatedButton(
+              onPressed: _addCustomAmenity,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1B1924),
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+        if (_selectedAmenities.any((a) => a.startsWith('custom_'))) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final a in _selectedAmenities.where((a) => a.startsWith('custom_')))
+                InputChip(
+                  label: Text(a
+                      .substring(7)
+                      .replaceAll('_', ' ')
+                      .split(' ')
+                      .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+                      .join(' ')),
+                  onDeleted: () => setState(() => _selectedAmenities.remove(a)),
+                ),
+            ],
+          ),
+        ],
         if (isEvent) ...[
           const SizedBox(height: 24),
           const Divider(),
@@ -4157,7 +5092,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                     const Text('TAXES (%)',
                         style: TextStyle(
                             fontSize: 10,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: AppTheme.charcoalLight)),
                     const SizedBox(height: 6),
                     TextFormField(
@@ -4193,7 +5128,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                     const Text('ADVANCE BOOKING (%)',
                         style: TextStyle(
                             fontSize: 10,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: AppTheme.charcoalLight)),
                     const SizedBox(height: 6),
                     TextFormField(
@@ -4520,7 +5455,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                 final picked =
                     await ImagePicker().pickVideo(source: ImageSource.gallery);
                 if (picked != null) {
-                  _addVideoPath(picked.path);
+                  await _uploadVideo(picked);
                 }
               },
             ),
@@ -4532,7 +5467,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                 final picked =
                     await ImagePicker().pickVideo(source: ImageSource.camera);
                 if (picked != null) {
-                  _addVideoPath(picked.path);
+                  await _uploadVideo(picked);
                 }
               },
             ),
@@ -4540,17 +5475,6 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
         ),
       ),
     );
-  }
-
-  void _addVideoPath(String path) async {
-    setState(() => _isUploadingVideo = true);
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (mounted) {
-      setState(() {
-        _videoUrl = path;
-        _isUploadingVideo = false;
-      });
-    }
   }
 
   Widget _buildStepPhotos(TextTheme textTheme) {
@@ -4565,7 +5489,9 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
             style: TextStyle(fontSize: 13, color: AppTheme.charcoalLight)),
         const SizedBox(height: 20),
 
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
@@ -4590,7 +5516,6 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                       fontSize: 13, fontWeight: FontWeight.bold)),
               onPressed: _isUploadingPhoto ? null : _openUploadSourceSelection,
             ),
-            const SizedBox(width: 8),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF5D6B77),
@@ -4639,9 +5564,9 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
               final imgPath = parts[0];
               final availableCategories =
                   _getPhotoCategoriesForCategory(_category);
-              String imgCategory = parts.length > 1 ? parts[1] : 'Other';
+              String imgCategory = parts.length > 1 ? parts[1] : '';
               if (!availableCategories.contains(imgCategory)) {
-                imgCategory = 'Other';
+                imgCategory = ''; // not chosen yet: the host must pick one
               }
               final isNetwork = imgPath.startsWith('http');
               final isCover = index == 0;
@@ -4690,7 +5615,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 8,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: 0,
                                 ),
                               ),
@@ -4711,15 +5636,17 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                               'PHOTO CATEGORY',
                               style: TextStyle(
                                 fontSize: 9,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: AppTheme.charcoalLight,
                                 letterSpacing: 0,
                               ),
                             ),
                             const SizedBox(height: 4),
                             DropdownButtonFormField<String>(
-                              value: imgCategory,
+                              value: imgCategory.isEmpty ? null : imgCategory,
                               isExpanded: true,
+                              hint: const Text('Select category *',
+                                  style: TextStyle(fontSize: 12)),
                               decoration: InputDecoration(
                                 contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 10, vertical: 8),
@@ -4795,7 +5722,9 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
             style: textTheme.bodyLarge
                 ?.copyWith(fontWeight: FontWeight.bold, fontSize: 13)),
         const SizedBox(height: 8),
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
@@ -4821,7 +5750,6 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
               onPressed:
                   _isUploadingVideo ? null : _openVideoUploadSourceSelection,
             ),
-            const SizedBox(width: 8),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF5D6B77),
@@ -4924,39 +5852,35 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     );
   }
 
+  /// Same list as the website, so the guest's "Spaces" section groups photos the same way.
   List<String> _getPhotoCategoriesForCategory(String category) {
-    if (category == 'commercial') {
-      return [
-        'Conference Room',
-        'Office Space',
-        'Reception / Lobby',
-        'Cafeteria / Pantry',
-        'Exterior',
-        'Other',
-      ];
-    } else if (category == 'event_venue') {
-      return [
-        'Main Hall / Stage',
-        'Seating Area',
-        'Dining Area / Buffet',
-        'Entrance / Decor',
-        'Lawn / Outdoor',
-        'Changing Room',
-        'Other',
-      ];
-    } else {
-      return [
-        'Living Room',
-        'Bedroom',
-        'Bathroom',
-        'Kitchen',
-        'Exterior',
-        'Other',
-      ];
-    }
+    return const [
+      'Living area',
+      'Bedroom',
+      'Kitchen',
+      'Bathroom',
+      'Balcony',
+      'Exterior',
+      'Other',
+    ];
   }
 
   Widget _buildStepSubscription(TextTheme textTheme) {
+    if (!_needsSubscription() && !_hasActiveSubscription()) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Choose your subscription',
+              style: textTheme.displayMedium?.copyWith(fontSize: 20)),
+          const SizedBox(height: 16),
+          const Text('No subscription payment required',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 12),
+          const Text(
+              'Continue to review and submit your property for verification. Existing paid subscriptions remain unchanged.'),
+        ],
+      );
+    }
     if (_hasActiveSubscription()) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4988,7 +5912,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                   ),
                   SizedBox(height: 8),
                   Text(
-                    'This property already has an active subscription. No additional payment is required for this edit.',
+                    'This property already has an active subscription. No further payment or plan selection is required. Click Next to review and submit your changes.',
                     textAlign: TextAlign.center,
                     style:
                         TextStyle(color: AppTheme.charcoalLight, fontSize: 13),
@@ -5007,9 +5931,9 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
         Text('Choose your subscription',
             style: textTheme.displayMedium?.copyWith(fontSize: 20)),
         const SizedBox(height: 4),
-        Text(
-          'Matching plan for ${_subscriptionSelectionLabel()}',
-          style: const TextStyle(fontSize: 13, color: AppTheme.charcoalLight),
+        const Text(
+          'A 90-day free trial starts today. You\'ll only be billed if you continue after the trial.',
+          style: TextStyle(fontSize: 13, color: AppTheme.charcoalLight),
         ),
         const SizedBox(height: 16),
         if (_isLoadingSubscriptionOptions)
@@ -5116,10 +6040,10 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                       ),
                       const SizedBox(width: 10),
                       Text(
-                        '\u20B9${monthlyPrice.toStringAsFixed(0)}/mo',
+                        '\u20B9${monthlyPrice.toStringAsFixed(0)} /month',
                         style: const TextStyle(
                           color: AppTheme.primary,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           fontSize: 15,
                         ),
                       ),
@@ -5147,7 +6071,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       children: [
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xFFFFFBF3),
+            color: const Color(0xFFFFFFFF),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: gold, width: 1.2),
             boxShadow: [
@@ -5188,7 +6112,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                         color: AppTheme.charcoal,
                         fontSize: 18,
                         height: 1.15,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -5206,11 +6130,11 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                             style: const TextStyle(
                               color: gold,
                               fontSize: 22,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const TextSpan(
-                            text: ' /mo',
+                            text: ' /month',
                             style: TextStyle(
                               color: AppTheme.charcoal,
                               fontSize: 12,
@@ -5250,7 +6174,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                       'Pricing Summary',
                       style: TextStyle(
                         color: AppTheme.charcoal,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         fontSize: 16,
                       ),
                     ),
@@ -5345,10 +6269,10 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Total Payable',
+                          Text('Total payable',
                               style: TextStyle(
                                   color: AppTheme.charcoal,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   fontSize: 16)),
                           Text('Inclusive of all taxes',
                               style: TextStyle(
@@ -5360,7 +6284,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                       '\u20B9${_formatSubscriptionAmount(breakdown['total']!)}',
                       style: TextStyle(
                         color: Colors.green.shade700,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         fontSize: 24,
                       ),
                     ),
@@ -5370,10 +6294,10 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
               if (_subscriptionCoupons.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 const Text(
-                  'Available Coupons',
+                  'Subscription Coupons',
                   style: TextStyle(
                     color: AppTheme.charcoal,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     fontSize: 15,
                   ),
                 ),
@@ -5390,7 +6314,9 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                         _appliedSubscriptionCouponCode == code.toUpperCase();
                     final label = type == 'percentage'
                         ? '$value% Off'
-                        : '\u20B9$value Off';
+                        : type == 'target_taxable'
+                            ? 'Pay \u20B9$value + tax'
+                            : '\u20B9$value Off';
                     return InkWell(
                       borderRadius: BorderRadius.circular(10),
                       onTap: () {
@@ -5418,7 +6344,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                               style: const TextStyle(
                                 color: AppTheme.charcoal,
                                 fontSize: 12,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             if (isApplied) ...[
@@ -5439,7 +6365,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                 style: TextStyle(
                     color: AppTheme.charcoal,
                     fontSize: 14,
-                    fontWeight: FontWeight.w800),
+                    fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               Row(
@@ -5528,7 +6454,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                           style: TextStyle(
                             color: Colors.green.shade700,
                             fontSize: 13,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -5603,7 +6529,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                 style: const TextStyle(
                   color: AppTheme.primary,
                   fontSize: 12,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -5613,15 +6539,132 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     );
   }
 
+  List<(String, String)> _reviewRows() {
+    String labelOf(List<Map<String, dynamic>> options, String value) {
+      for (final o in options) {
+        if (o['value'] == value) return '${o['label']}';
+      }
+      return value.replaceFirst('custom_', '').replaceAll('_', ' ');
+    }
+
+    final isEvent = _category == 'event_venue';
+    final isCommercial = _category == 'commercial';
+    final unit = switch (_pricingCycle) {
+      'hourly' => 'hr',
+      'weekly' => 'week',
+      'monthly' => 'month',
+      _ => isEvent || isCommercial ? 'day' : 'night',
+    };
+    final minimum = _minStayController.text.trim().isEmpty
+        ? '1'
+        : _minStayController.text.trim();
+    final minimumUnit = switch (_pricingCycle) {
+      'hourly' => 'hour(s)',
+      'weekly' => 'week(s)',
+      'monthly' => 'month(s)',
+      _ => isEvent || isCommercial ? 'day(s)' : 'night(s)',
+    };
+    final plan = _selectedSubscriptionPlan();
+    final categoryLabel = isEvent
+        ? 'Event Venue'
+        : isCommercial
+            ? 'Commercial'
+            : 'Residential';
+
+    List<(String, String)> catering(
+            String label, String price, List<PackageItem> items) =>
+        [
+          (label, '\u20B9$price/plate'),
+          (
+            'Inclusions',
+            items.any((i) => i.count > 0)
+                ? items
+                    .where((i) => i.count > 0)
+                    .map((i) => '${i.name} (x${i.count})')
+                    .join(', ')
+                : 'None'
+          ),
+        ];
+
+    return [
+      ('Title', _titleController.text),
+      (
+        'Type',
+        '$categoryLabel \u00b7 ${labelOf(_propertyTypesByCategory[_category]!, _propertyType)} \u00b7 ${labelOf(_bhkTypesByCategory[_category]!, _bhkType)}'
+      ),
+      if (_unitsActive)
+        (
+          'Units',
+          _units
+              .map((u) =>
+                  '${u.name.text.trim().isEmpty ? 'Unit' : u.name.text.trim()} (\u20B9${u.price.text.trim().isEmpty ? '0' : u.price.text.trim()})')
+              .join(', ')
+        ),
+      (
+        'Location',
+        [
+          _addressController.text,
+          _cityController.text,
+          _stateController.text,
+          _pincodeController.text
+        ].where((t) => t.trim().isNotEmpty).join(', ')
+      ),
+      _unitsActive
+          ? (
+              'Starting price',
+              'From \u20B9${_listingBasePrice(lenient: true).round()}/$unit \u00b7 min $minimum'
+            )
+          : (
+              'Price',
+              '\u20B9${_priceController.text}/$unit \u00b7 min $minimum $minimumUnit'
+            ),
+      (
+        'Amenities',
+        _selectedAmenities.isEmpty
+            ? '\u2014'
+            : _selectedAmenities
+                .map((a) => labelOf(_getAmenitiesForCategory(_category), a))
+                .join(', ')
+      ),
+      ('Photos', '${_uploadedImages.length} uploaded'),
+      if ((_videoUrl ?? '').isNotEmpty) ('Walkthrough Video', 'Attached'),
+      if (_youtubeShortController.text.trim().isNotEmpty)
+        ('YouTube Short', 'Attached'),
+      if (_youtubeLongController.text.trim().isNotEmpty)
+        ('YouTube Video', 'Attached'),
+      if (!isEvent) ...[
+        (
+          'Cook Available',
+          _hasCook ? 'Yes (\u20B9${_cookPriceController.text}/day)' : 'No'
+        ),
+        ('Self Cooking Allowed', _hasSelfCook ? 'Yes' : 'No'),
+      ],
+      ('Taxi Service Available', _hasTaxi ? 'Yes' : 'No'),
+      (
+        'Selected Plan',
+        !_needsSubscription() && !_hasActiveSubscription()
+            ? 'No subscription payment required'
+            : plan != null
+                ? '${plan['plan_name']} (\u20B9${plan['price_monthly'] ?? 0}/month)${_hasActiveSubscription() ? ' - Paid & Active' : ''}'
+                : _hasActiveSubscription()
+                    ? 'Active Subscription'
+                    : '\u2014'
+      ),
+      if (isEvent && _hasVeg)
+        ...catering(
+            'Vegetarian Option', _vegPriceController.text, _vegPackageItems),
+      if (isEvent && _hasNonVeg)
+        ...catering('Non-Vegetarian Option', _nonVegPriceController.text,
+            _nonVegPackageItems),
+    ];
+  }
+
   Widget _buildStepReview(TextTheme textTheme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Review your Listing',
+        Text('Review & Submit',
             style: textTheme.displayMedium?.copyWith(fontSize: 20)),
-        const SizedBox(height: 4),
-        const Text('Please double check the details before submitting to STR.',
-            style: TextStyle(fontSize: 13, color: AppTheme.charcoalLight)),
         const SizedBox(height: 20),
         Card(
           elevation: 0,
@@ -5633,63 +6676,8 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
             padding: const EdgeInsets.all(16.0),
             child: Column(
               children: [
-                _buildReviewRow('Title', _titleController.text),
-                _buildReviewRow('Category', _category.toUpperCase()),
-                _buildReviewRow('Type', '$_bhkType $_propertyType'),
-                _buildReviewRow('Area size', '${_areaController.text} sqft'),
-                _buildReviewRow('Guests',
-                    '${_includedGuestCount()} included / ${_totalGuestCapacity()} max'),
-                _buildReviewRow('City / Location',
-                    '${_cityController.text}, ${_stateController.text}'),
-                if (_category == 'event_venue') ...[
-                  _buildReviewRow(
-                      'Veg Price', '₹${_vegPriceController.text} / plate'),
-                  _buildReviewRow('Non-Veg Price',
-                      '₹${_nonVegPriceController.text} / plate'),
-                  _buildReviewRow(
-                      'Venue Price', '₹${_priceController.text} / day'),
-                ] else ...[
-                  _buildReviewRow(
-                      'Price', '₹${_priceController.text} / $_pricingCycle'),
-                  _buildReviewRow(
-                      'Max Extra Guests',
-                      _maxExtraGuestsController.text.trim().isEmpty
-                          ? '0'
-                          : _maxExtraGuestsController.text.trim()),
-                  _buildReviewRow(
-                      'Extra Guest Fee',
-                      _extraGuestPriceController.text.trim().isEmpty
-                          ? 'Not set'
-                          : '₹${_extraGuestPriceController.text.trim()} / guest'),
-                ],
-                _buildReviewRow(
-                    'Cook Available',
-                    _hasCook
-                        ? 'Yes (₹${_cookPriceController.text}/day)'
-                        : 'No'),
-                _buildReviewRow(
-                    'Self Cook Allowed', _hasSelfCook ? 'Yes' : 'No'),
-                _buildReviewRow(
-                    'Taxi Service Available', _hasTaxi ? 'Yes' : 'No'),
-                _buildReviewRow(
-                    'Amenities', '${_selectedAmenities.length} selected'),
-                _buildReviewRow('Photos', '${_uploadedImages.length} uploaded'),
-                _buildReviewRow(
-                  'Selected Plan',
-                  _hasActiveSubscription()
-                      ? (widget.property?.subscriptionPlanName ??
-                          'Active Subscription')
-                      : (() {
-                          final plan = _selectedSubscriptionPlan();
-                          if (plan == null) return '-';
-                          final name =
-                              (plan['plan_name'] ?? 'STR Plan').toString();
-                          final price =
-                              (plan['price_monthly'] as num?)?.toDouble() ??
-                                  0.0;
-                          return '$name (\u20B9${price.toStringAsFixed(0)}/month)';
-                        })(),
-                ),
+                for (final row in _reviewRows())
+                  _buildReviewRow(row.$1, row.$2),
               ],
             ),
           ),
@@ -5750,7 +6738,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 7,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
@@ -5850,7 +6838,12 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
                       height: 20,
                       child: CircularProgressIndicator(
                           color: Colors.white, strokeWidth: 2))
-                  : Text(isLastStep ? 'SUBMIT PROPERTY' : 'NEXT',
+                  : Text(
+                      !isLastStep
+                          ? 'NEXT'
+                          : _isManageMode
+                              ? 'SAVE CHANGES'
+                              : 'SUBMIT LISTING',
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, color: Colors.white)),
             ),
@@ -5905,15 +6898,16 @@ class _SubscriptionSummaryRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Text(
+          Flexible(
+              child: Text(
             value,
             textAlign: TextAlign.right,
             style: TextStyle(
               color: valueColor ?? AppTheme.charcoal,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontSize: 13,
             ),
-          ),
+          )),
         ],
       ),
     );
@@ -5924,4 +6918,60 @@ class PackageItem {
   String name;
   int count;
   PackageItem({required this.name, required this.count});
+}
+
+
+/// One unit being edited in the listing form.
+class _UnitDraft {
+  final String unitId;
+  final TextEditingController name;
+  final TextEditingController area;
+  final TextEditingController guests;
+  final TextEditingController price;
+  String bhk;
+  String tier;
+  final List<String> images; // uploaded URLs of this unit's own photos
+
+  _UnitDraft({
+    required this.unitId,
+    required String name,
+    required String area,
+    required String guests,
+    required String price,
+    required this.bhk,
+    required this.tier,
+    List<String>? images,
+  })  : images = images ?? <String>[],
+        name = TextEditingController(text: name),
+        area = TextEditingController(text: area),
+        guests = TextEditingController(text: guests),
+        price = TextEditingController(text: price);
+
+  factory _UnitDraft.blank(String bhk) => _UnitDraft(
+        unitId: 'unit_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
+        name: '',
+        area: '',
+        guests: '2',
+        price: '',
+        bhk: bhk,
+        tier: 'standard',
+      );
+
+  factory _UnitDraft.fromUnit(PropertyUnit u) => _UnitDraft(
+        unitId: u.unitId,
+        name: u.name,
+        area: u.areaSqft == null ? '' : u.areaSqft!.round().toString(),
+        guests: u.maxGuests.toString(),
+        price: u.rawPrice.round().toString(),
+        bhk: u.bhkType,
+        tier: u.tier,
+        images: List<String>.from(u.images),
+      );
+
+  void dispose() {
+    name.dispose();
+    area.dispose();
+    guests.dispose();
+    price.dispose();
+  }
 }

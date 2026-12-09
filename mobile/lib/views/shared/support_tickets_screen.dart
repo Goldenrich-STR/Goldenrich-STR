@@ -210,9 +210,9 @@ class _SupportHeader extends StatelessWidget {
         Expanded(
           child: Text(
             'Support',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.playfairDisplay(
               fontSize: 30,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: AppTheme.charcoal,
             ),
           ),
@@ -230,7 +230,7 @@ class _SupportHeader extends StatelessWidget {
             ),
             textStyle: GoogleFonts.inter(
               fontSize: 15,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -302,7 +302,7 @@ class _SupportTabs extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           fontSize: 14,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: selected
                               ? AppTheme.primaryHover
                               : AppTheme.charcoalLight,
@@ -389,9 +389,9 @@ class _SupportTicketCard extends StatelessWidget {
                         ticket['subject'] ?? 'Support ticket',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.playfairDisplay(
                           fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: AppTheme.charcoal,
                         ),
                       ),
@@ -408,7 +408,7 @@ class _SupportTicketCard extends StatelessWidget {
                         style: GoogleFonts.inter(
                           color: statusColor,
                           fontSize: 11,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -440,7 +440,7 @@ class _SupportTicketCard extends StatelessWidget {
                       style: GoogleFonts.inter(
                         color: AppTheme.primaryHover,
                         fontSize: 12,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -571,9 +571,9 @@ class _InlineSupportTicketForm extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Raise Support Ticket',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.playfairDisplay(
                       fontSize: 21,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.charcoal,
                     ),
                   ),
@@ -741,7 +741,7 @@ class _InlineSupportTicketForm extends StatelessWidget {
                         style: GoogleFonts.inter(
                           color: AppTheme.charcoal,
                           fontSize: 15,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(
@@ -778,7 +778,7 @@ class _InlineSupportTicketForm extends StatelessWidget {
                   style: GoogleFonts.inter(
                     color: Colors.white,
                     fontSize: 17,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 style: ElevatedButton.styleFrom(
@@ -819,7 +819,7 @@ class _RequiredLabel extends StatelessWidget {
             text: ' *',
             style: GoogleFonts.inter(
               color: Colors.red.shade600,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -908,10 +908,10 @@ class _CmsFaqPanel extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             title,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.playfairDisplay(
               color: AppTheme.charcoal,
               fontSize: 20,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
             ),
           ),
           if (subtitle.trim().isNotEmpty) ...[
@@ -961,7 +961,7 @@ class _CmsFaqPanel extends StatelessWidget {
                       style: GoogleFonts.inter(
                         color: AppTheme.charcoal,
                         fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     children: [
@@ -1073,10 +1073,10 @@ class _ContactUsPanel extends StatelessWidget {
                     children: [
                       Text(
                         'Contact Us',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.playfairDisplay(
                           color: AppTheme.charcoal,
                           fontSize: 24,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -1103,10 +1103,10 @@ class _ContactUsPanel extends StatelessWidget {
               children: [
                 Text(
                   'Get in Touch',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.playfairDisplay(
                     color: AppTheme.charcoal,
                     fontSize: 20,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -1160,10 +1160,10 @@ class _ContactUsPanel extends StatelessWidget {
                           children: [
                             Text(
                               'Need Immediate Help?',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.playfairDisplay(
                                 color: AppTheme.charcoal,
                                 fontSize: 18,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -1207,7 +1207,7 @@ class _ContactUsPanel extends StatelessWidget {
                         style: GoogleFonts.inter(
                           color: Colors.white,
                           fontSize: 16,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
@@ -1242,10 +1242,10 @@ class _ContactUsPanel extends StatelessWidget {
                           children: [
                             Text(
                               'FAQs',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.playfairDisplay(
                                 color: AppTheme.charcoal,
                                 fontSize: 18,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -1300,7 +1300,7 @@ class _ContactUsPanel extends StatelessWidget {
                             style: GoogleFonts.inter(
                               color: AppTheme.primaryHover,
                               fontSize: 16,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -1355,7 +1355,7 @@ class _ContactActionRow extends StatelessWidget {
                   style: GoogleFonts.inter(
                     color: AppTheme.charcoal,
                     fontSize: 16,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),

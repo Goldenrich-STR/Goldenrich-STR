@@ -68,7 +68,7 @@ class _WishlistSignInRequiredScreen extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 24,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: AppTheme.charcoal,
               ),
             ),
@@ -87,7 +87,7 @@ class _WishlistSignInRequiredScreen extends StatelessWidget {
               onPressed: () async {
                 final result = await Navigator.push<bool>(
                   context,
-                  MaterialPageRoute(
+                  LoginSheetRoute(
                     builder: (_) => const LoginScreen(popOnSuccess: true),
                   ),
                 );

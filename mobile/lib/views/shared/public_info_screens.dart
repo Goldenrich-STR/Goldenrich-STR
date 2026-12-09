@@ -6,7 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../providers/support_ticket_provider.dart';
 import '../../services/api_service.dart';
 import '../../theme.dart';
-import '../guest/ai_chat_screen.dart';
+import '../guest/home_web_sections.dart' show showAssistantSheet;
 
 class AboutUsScreen extends StatelessWidget {
   const AboutUsScreen({super.key});
@@ -35,7 +35,7 @@ class AboutUsScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F4EE),
+      backgroundColor: const Color(0xFFF7F7F7),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -43,7 +43,7 @@ class AboutUsScreen extends StatelessWidget {
           'About Us',
           style: GoogleFonts.inter(
             color: AppTheme.charcoal,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -102,9 +102,9 @@ class AboutUsScreen extends StatelessWidget {
           const SizedBox(height: 22),
           Text(
             'Core Values',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.playfairDisplay(
               fontSize: 22,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: AppTheme.charcoal,
             ),
           ),
@@ -140,7 +140,7 @@ class AboutUsScreen extends StatelessWidget {
                             card.title,
                             style: GoogleFonts.inter(
                               fontSize: 15,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.charcoal,
                             ),
                           ),
@@ -271,7 +271,7 @@ class _SupportCenterScreenState extends State<SupportCenterScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F4EE),
+      backgroundColor: const Color(0xFFF7F7F7),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -279,7 +279,7 @@ class _SupportCenterScreenState extends State<SupportCenterScreen> {
           'Support',
           style: GoogleFonts.inter(
             color: AppTheme.charcoal,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -342,10 +342,7 @@ class _SupportCenterScreenState extends State<SupportCenterScreen> {
                 onTap: () async {
                   final actionValue = card['action_value']?.toString() ?? '';
                   if (cardId == 'live_chat') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const AIChatScreen()),
-                    );
+                    showAssistantSheet(context);
                     return;
                   }
                   if (cardId == 'email_support' && actionValue.isNotEmpty) {
@@ -396,7 +393,7 @@ class _SupportCenterScreenState extends State<SupportCenterScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           fontSize: 14,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: AppTheme.charcoal,
                         ),
                       ),
@@ -420,9 +417,9 @@ class _SupportCenterScreenState extends State<SupportCenterScreen> {
           const SizedBox(height: 22),
           Text(
             'Frequently Asked Questions',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.playfairDisplay(
               fontSize: 22,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: AppTheme.charcoal,
             ),
           ),
@@ -482,9 +479,9 @@ class _SupportCenterScreenState extends State<SupportCenterScreen> {
               children: [
                 Text(
                   'Contact Support',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.playfairDisplay(
                     fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: AppTheme.charcoal,
                   ),
                 ),
@@ -547,7 +544,7 @@ class LegalPoliciesScreen extends StatelessWidget {
     return DefaultTabController(
       length: policies.length,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF7F4EE),
+        backgroundColor: const Color(0xFFF7F7F7),
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
@@ -555,7 +552,7 @@ class LegalPoliciesScreen extends StatelessWidget {
             'Legal',
             style: GoogleFonts.inter(
               color: AppTheme.charcoal,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
             ),
           ),
           bottom: TabBar(
@@ -586,9 +583,9 @@ class LegalPoliciesScreen extends StatelessWidget {
                       children: [
                         Text(
                           policy.title,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.playfairDisplay(
                             fontSize: 22,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.charcoal,
                           ),
                         ),
@@ -648,9 +645,9 @@ class _SectionCard extends StatelessWidget {
         children: [
           Text(
             title,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.playfairDisplay(
               fontSize: 18,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: AppTheme.charcoal,
             ),
           ),

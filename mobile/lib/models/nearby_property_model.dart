@@ -1,3 +1,4 @@
+import 'property_model.dart';
 import '../config.dart';
 import '../utils/currency_formatter.dart';
 
@@ -72,11 +73,6 @@ class NearbyPropertyModel {
     );
   }
 
-  String get pricingUnitLabel {
-    final value = pricingCycle.toLowerCase();
-    if (value.contains('night')) return 'night';
-    if (value.contains('hour')) return 'hour';
-    if (value.contains('month')) return 'month';
-    return 'day';
-  }
+  String get pricingUnitLabel => PropertyModel.unitFor(pricingCycle,
+      residential: category.toLowerCase() == 'residential');
 }

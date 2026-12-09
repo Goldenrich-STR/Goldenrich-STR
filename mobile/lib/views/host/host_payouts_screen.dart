@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'dart:io';
+
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/account_provider.dart';
@@ -16,7 +20,7 @@ class HostPayoutsScreen extends StatefulWidget {
 
 class _HostPayoutsScreenState extends State<HostPayoutsScreen>
     with SingleTickerProviderStateMixin {
-  static const String _payoutCycle = 'weekly';
+  String _cycle = 'daily'; // kept as set on the website (daily / weekly / monthly)
 
   late final TabController _tabController;
   final _prefFormKey = GlobalKey<FormState>();
@@ -32,7 +36,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 6, vsync: this);
     _loadData();
   }
 
@@ -56,6 +60,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
     if (!mounted) return;
     setState(() {
       _preferred = (pref['preferred'] ?? 'upi').toString();
+      _cycle = (pref['payout_cycle'] ?? 'daily').toString();
       _upiIdController.text = (pref['upi_vpa'] ?? '').toString();
       _bankNameController.text = (pref['bank_name'] ?? '').toString();
       _accNumController.text = (pref['bank_account_number'] ?? '').toString();
@@ -77,30 +82,144 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
   List<dynamic> _payouts(BuildContext context) =>
       Provider.of<AccountProvider>(context).payouts;
 
-  Map<String, num> _summary(List<dynamic> payouts) {
-    final paid = payouts.where((p) => p['status'] == 'paid');
-    final upcoming = payouts.where((p) => {
-          'pending',
-          'eligible',
-          'processing',
-          'needs_destination',
-        }.contains((p['status'] ?? '').toString().toLowerCase()));
-    final gross = payouts.fold<int>(0, (s, p) => s + _paise(p['gross_amount']));
-    final platform =
-        payouts.fold<int>(0, (s, p) => s + _paise(p['platform_fee']));
-    final tds = payouts.fold<int>(0, (s, p) => s + _paise(p['tds_amount']));
-    final net = payouts.fold<int>(0, (s, p) => s + _paise(p['net_amount']));
-    final paidNet = paid.fold<int>(0, (s, p) => s + _paise(p['net_amount']));
-    final upcomingNet =
-        upcoming.fold<int>(0, (s, p) => s + _paise(p['net_amount']));
+  // ---- the same figures as the website's hostPayoutSummary ----
+  static const _paidStatuses = {'paid', 'processed', 'completed'};
+  static const _upcomingStatuses = {
+    'pending', 'eligible', 'processing', 'needs_destination'
+  };
+
+  String _status(dynamic p) => (p['status'] ?? '').toString().toLowerCase();
+
+  bool _isHeld(dynamic p) =>
+      p['settlement_hold'] == true ||
+      (p['booking'] is Map && p['booking']['settlement_hold'] == true) ||
+      (p['booking'] is Map &&
+          p['booking']['cancellation_status'] == 'requested') ||
+      {'hold', 'on_hold'}.contains(_status(p));
+
+  bool _isCancelled(dynamic p) => [
+        p['status'],
+        p['booking_status'],
+        p['booking'] is Map ? p['booking']['booking_status'] : null,
+      ].any((v) => {'cancelled', 'canceled', 'refunded'}
+          .contains((v ?? '').toString().toLowerCase()));
+
+  Map<String, dynamic> _summary(List<dynamic> payouts) {
+    final review = payouts.where((p) => p['financial_review_required'] == true);
+    final rows = payouts
+        .where((p) => !_isCancelled(p) && p['financial_review_required'] != true)
+        .toList();
+    final paid = rows.where((p) => _paidStatuses.contains(_status(p))).toList();
+    final upcoming = rows
+        .where((p) =>
+            !_paidStatuses.contains(_status(p)) &&
+            !_isHeld(p) &&
+            _upcomingStatuses.contains(_status(p)))
+        .toList();
+    final held = rows
+        .where((p) => !_paidStatuses.contains(_status(p)) && _isHeld(p))
+        .toList();
+    final attention = rows
+        .where((p) =>
+            !paid.contains(p) && !upcoming.contains(p) && !held.contains(p))
+        .toList();
+    int sum(Iterable<dynamic> items, String key) =>
+        items.fold<int>(0, (t, p) => t + _paise(p[key]));
+    DateTime? firstDate(Iterable<dynamic> items, List<String> keys,
+        {bool latest = false}) {
+      final dates = <DateTime>[
+        for (final p in items)
+          for (final k in keys)
+            if (DateTime.tryParse('${p[k] ?? ''}') != null)
+              DateTime.parse('${p[k]}')
+      ];
+      if (dates.isEmpty) return null;
+      dates.sort();
+      return latest ? dates.last : dates.first;
+    }
+
+    final gross = rows.fold<int>(
+        0, (t, p) => t + _paise(p['host_actual_value_amount'] ?? p['gross_amount']));
+    final net = sum(rows, 'net_amount');
+    final tds = sum(rows, 'tds_amount');
     return {
+      'rows': rows,
       'gross': gross,
-      'platform': platform,
-      'tds': tds,
       'net': net,
-      'paid': paidNet,
-      'upcoming': upcomingNet,
+      'tds': tds,
+      'other': gross - tds - net,
+      'paid': sum(paid, 'net_amount'),
+      'upcoming': sum(upcoming, 'net_amount'),
+      'held': sum(held, 'net_amount'),
+      'attention': sum(attention, 'net_amount'),
+      'upcomingCount': upcoming.length,
+      'reviewCount': review.length,
+      'latestPaid': firstDate(paid, ['processed_at', 'updated_at', 'eligible_at'],
+          latest: true),
+      'nextEligible': firstDate(upcoming, ['eligible_at', 'settlement_due_at']),
     };
+  }
+
+  int _cycleDays() => _cycle == 'weekly'
+      ? 7
+      : _cycle == 'monthly'
+          ? 30
+          : 1;
+
+  String _cap(String v) =>
+      v.isEmpty ? v : '${v[0].toUpperCase()}${v.substring(1)}';
+
+  /// Last 6 settlement dates with their net amount.
+  List<MapEntry<String, int>> _trend(List<dynamic> rows) {
+    final buckets = <String, int>{};
+    for (final p in rows) {
+      final d = DateTime.tryParse(
+          '${p['processed_at'] ?? p['eligible_at'] ?? p['created_at'] ?? ''}');
+      if (d == null) continue;
+      final key = DateFormat('yyyy-MM-dd').format(d.toUtc());
+      buckets[key] = (buckets[key] ?? 0) + _paise(p['net_amount']);
+    }
+    final keys = buckets.keys.toList()..sort();
+    return [
+      for (final k in keys.length > 6 ? keys.sublist(keys.length - 6) : keys)
+        MapEntry(DateFormat('dd MMM').format(DateTime.parse(k)), buckets[k]!)
+    ];
+  }
+
+  /// CSV statement, the same columns as the website, shared as a file.
+  Future<void> _downloadStatement() async {
+    String q(dynamic v) => '"${'${v ?? ''}'.replaceAll('"', '""')}"';
+    final lines = <String>[
+      [
+        'Payout ID', 'Payout Date', 'Booking ID', 'Property',
+        'Host Value INR', 'TDS INR', 'Net INR', 'Status'
+      ].map(q).join(','),
+      for (final p in _payouts(context))
+        [
+          p['payout_id'],
+          _date(p['processed_at'] ?? p['eligible_at']),
+          p['booking_id'],
+          p['property'] is Map ? p['property']['title'] : p['property_id'],
+          (_paise(p['gross_amount']) / 100).toStringAsFixed(2),
+          (_paise(p['tds_amount']) / 100).toStringAsFixed(2),
+          (_paise(p['net_amount']) / 100).toStringAsFixed(2),
+          p['status'],
+        ].map(q).join(','),
+    ];
+    try {
+      final dir = await getTemporaryDirectory();
+      final name =
+          'host_payout_statement_${DateFormat('yyyy-MM-dd').format(DateTime.now())}.csv';
+      final file = File('${dir.path}/$name');
+      await file.writeAsString(lines.join('\n'));
+      await Share.shareXFiles([XFile(file.path, mimeType: 'text/csv')],
+          subject: name);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not create the statement. Please try again.')),
+      );
+    }
   }
 
   String _destinationLabel(Map<String, dynamic> pref) {
@@ -124,7 +243,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
     if (!_prefFormKey.currentState!.validate()) return;
     final payload = <String, dynamic>{
       'preferred': _preferred,
-      'payout_cycle': _payoutCycle,
+      'payout_cycle': _cycle,
     };
     if (_preferred == 'upi') {
       payload['upi_vpa'] = _upiIdController.text.trim();
@@ -176,7 +295,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
                 Text(label,
                     style: GoogleFonts.inter(
                         fontSize: 10,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.charcoalMuted)),
                 const SizedBox(height: 8),
                 Text(value,
@@ -184,7 +303,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
                         fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.charcoal)),
                 if (sub != null) ...[
                   const SizedBox(height: 3),
@@ -209,7 +328,12 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
     final payouts = _payouts(context);
     final pref = Provider.of<AccountProvider>(context).payoutPreference;
     final summary = _summary(payouts);
-    final rows = payouts.take(6).toList();
+    final trend = _trend(summary['rows'] as List);
+    final maxNet = trend.fold<int>(1, (a, e) => e.value > a ? e.value : a);
+    final latestPaid = summary['latestPaid'] as DateTime?;
+    final nextEligible = summary['nextEligible'] as DateTime?;
+    String d(DateTime x) => DateFormat('dd MMM yyyy').format(x.toLocal());
+    final isBank = (pref['preferred'] ?? _preferred).toString() == 'bank';
 
     return RefreshIndicator(
       color: AppTheme.primary,
@@ -228,17 +352,19 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
                   value: _moneyFromPaise(summary['gross']),
                   icon: Icons.account_balance_wallet_outlined,
                   color: Colors.blue,
-                  sub: 'This month',
+                  sub: 'Recorded host settlement value',
                 ),
               ),
               SizedBox(
                 width: 160,
                 child: _statCard(
                   label: 'Net Payout',
-                  value: _moneyFromPaise(summary['net']),
+                  value: _moneyFromPaise(summary['paid']),
                   icon: Icons.payments_outlined,
                   color: Colors.green,
-                  sub: 'After deductions',
+                  sub: latestPaid != null
+                      ? 'Paid out ${d(latestPaid)}'
+                      : 'No paid payouts yet',
                 ),
               ),
               SizedBox(
@@ -248,17 +374,31 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
                   value: _moneyFromPaise(summary['upcoming']),
                   icon: Icons.calendar_month_outlined,
                   color: AppTheme.primary,
-                  sub: 'Pending 7-day cycle',
+                  sub: nextEligible != null
+                      ? 'Due ${d(nextEligible)}'
+                      : (summary['upcomingCount'] as int) > 0
+                          ? 'Awaiting settlement'
+                          : 'No pending payout',
                 ),
               ),
               SizedBox(
                 width: 160,
                 child: _statCard(
                   label: 'Payout Frequency',
-                  value: 'Weekly',
+                  value: _cap(_cycle),
                   icon: Icons.schedule,
                   color: Colors.deepPurple,
-                  sub: 'After 7 day cycle',
+                  sub: 'After ${_cycleDays()} day cycle',
+                ),
+              ),
+              SizedBox(
+                width: 160,
+                child: _statCard(
+                  label: 'Payout Account',
+                  value: isBank ? 'Bank Account' : 'UPI / VPA',
+                  icon: Icons.account_balance_outlined,
+                  color: Colors.lightBlue,
+                  sub: _destinationLabel(pref),
                 ),
               ),
             ],
@@ -268,34 +408,36 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
             title: 'Earnings Overview',
             child: Column(
               children: [
-                _amountRow('Booking Revenue', summary['gross']),
-                _amountRow('Platform Commission (10%)', summary['platform']),
-                _amountRow('TDS Deducted (1%)', summary['tds']),
+                _amountRow('Host Booking Value', summary['gross']),
+                _amountRow('TDS on settlements', -(summary['tds'] as int)),
+                if (summary['other'] != 0)
+                  _amountRow('Other recorded adjustments',
+                      -(summary['other'] as int)),
                 const Divider(height: 20),
                 _amountRow('Total Net Earnings', summary['net'], bold: true),
                 _amountRow('Paid Payout Received', summary['paid']),
                 _amountRow('Pending / Upcoming Payout', summary['upcoming']),
+                if ((summary['held'] as int) > 0)
+                  _amountRow('On hold', summary['held']),
+                if ((summary['attention'] as int) > 0)
+                  _amountRow('Needs attention', summary['attention']),
               ],
             ),
           ),
           const SizedBox(height: 14),
           _sectionCard(
-            title: 'Net Earnings Trend',
-            trailing: Text('Last ${rows.isEmpty ? 0 : rows.length} payouts',
+            title: 'Net Settlement Amounts',
+            trailing: Text('Last ${trend.isEmpty ? 1 : trend.length} settlement dates',
                 style: GoogleFonts.inter(
                     fontSize: 11, color: AppTheme.charcoalMuted)),
-            child: rows.isEmpty
+            child: trend.isEmpty
                 ? const _EmptyBox(text: 'No payout trend yet')
                 : SizedBox(
                     height: 150,
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
-                      children: rows.map((p) {
-                        final maxNet = rows
-                            .map((e) => _paise(e['net_amount']))
-                            .fold<int>(1, (a, b) => b > a ? b : a);
-                        final height =
-                            18 + (110 * (_paise(p['net_amount']) / maxNet));
+                      children: trend.map((e) {
+                        final height = 18 + (110 * (e.value / maxNet));
                         return Expanded(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -310,12 +452,8 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
                                   ),
                                 ),
                                 const SizedBox(height: 6),
-                                Text(
-                                  _shortDate(p['eligible_at'] ??
-                                      p['processed_at'] ??
-                                      p['created_at']),
-                                  style: const TextStyle(fontSize: 9),
-                                ),
+                                Text(e.key,
+                                    style: const TextStyle(fontSize: 9)),
                               ],
                             ),
                           ),
@@ -331,7 +469,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Platform fee is 10%; TDS 1% is deducted per booking.',
+                  'Your payout is based on the recorded host settlement and applicable deductions.',
                   style: GoogleFonts.inter(
                       fontSize: 11, color: AppTheme.charcoalMuted),
                 ),
@@ -339,11 +477,11 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
                 Text(_destinationLabel(pref),
                     style: GoogleFonts.inter(
                         fontSize: 15,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: AppTheme.charcoal)),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
-                  onPressed: () => _tabController.animateTo(1),
+                  onPressed: () => _tabController.animateTo(5),
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text('Edit payout destination'),
                 ),
@@ -355,10 +493,10 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
             title: 'Payout Information',
             child: const Column(
               children: [
+                _InfoLine('Payouts are released by admin from Account > Payouts.'),
                 _InfoLine(
-                    'Payouts are released after completed paid bookings.'),
-                _InfoLine('Settlement eligibility starts after 7 days.'),
-                _InfoLine('10% platform commission and 1% TDS are deducted.'),
+                    'Host earnings use booking settlement values, excluding customer GST and customer-side fees.'),
+                _InfoLine('Eligible payouts depend on your selected payout cycle.'),
               ],
             ),
           ),
@@ -368,22 +506,67 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
               Expanded(
                 child: _actionTile(
                   'Download Reports',
-                  'Download statement',
+                  'Download Report',
                   Icons.download_outlined,
+                  _downloadStatement,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _actionTile(
                   'Tax Information',
-                  'View tax documents',
+                  'View Tax Documents',
                   Icons.description_outlined,
+                  () => _tabController.animateTo(4),
                 ),
               ),
             ],
           ),
         ],
       ),
+    );
+  }
+
+  /// Statements / Invoices / Tax Documents tabs (same as the website).
+  Widget _documentTab(String title, String text, IconData icon) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 36),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppTheme.border),
+          ),
+          child: Column(
+            children: [
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: AppTheme.primary.withValues(alpha: 0.10),
+                child: Icon(icon, size: 28, color: AppTheme.primary),
+              ),
+              const SizedBox(height: 16),
+              Text(title,
+                  style: GoogleFonts.inter(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.charcoal)),
+              const SizedBox(height: 8),
+              Text(text,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(
+                      fontSize: 13, color: AppTheme.charcoalMuted)),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                onPressed: _downloadStatement,
+                icon: const Icon(Icons.download_outlined, size: 18),
+                label: const Text('Download Statement'),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -490,7 +673,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
                   Expanded(
                     child: Text(
                       'Weekly payout after 7 day settlement cycle',
-                      style: GoogleFonts.inter(fontWeight: FontWeight.w800),
+                      style: GoogleFonts.inter(fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
@@ -507,7 +690,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
               onPressed: _savePreferences,
               child: Text('Save Preference',
                   style: GoogleFonts.inter(
-                      color: Colors.white, fontWeight: FontWeight.w900)),
+                      color: Colors.white, fontWeight: FontWeight.w700)),
             ),
           ],
         ),
@@ -517,8 +700,14 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
 
   Widget _history() {
     final payouts = _payouts(context);
-    if (payouts.isEmpty)
-      return const _EmptyBox(text: 'No payouts recorded yet');
+    if (payouts.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: _EmptyBox(
+            text:
+                'Payouts will appear here after completed paid bookings become eligible.'),
+      );
+    }
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: payouts.length,
@@ -526,37 +715,56 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
       itemBuilder: (_, index) {
         final payout = payouts[index];
         final status = (payout['status'] ?? 'pending').toString();
+        final booking = payout['booking'] is Map ? payout['booking'] : const {};
+        final from = booking['check_in_date'] ?? payout['eligible_at'];
+        final to = booking['check_out_date'] ?? payout['eligible_at'];
         return _sectionCard(
           title: payout['property']?['title']?.toString() ?? 'Payout',
           trailing: _statusBadge(status),
           child: Column(
             children: [
-              _amountRow('Gross', payout['gross_amount']),
-              _amountRow('Platform Fee', payout['platform_fee']),
-              _amountRow('TDS', payout['tds_amount']),
+              _infoRow('Payout Date',
+                  _date(payout['processed_at'] ?? payout['eligible_at'])),
+              _infoRow('For Period', '${_date(from)} - ${_date(to)}'),
               const Divider(height: 18),
-              _amountRow('Net Payout', payout['net_amount'], bold: true),
+              if (payout['financial_review_required'] == true)
+                _infoRow('Amount', 'Needs review', bold: true)
+              else
+                _amountRow('Amount', payout['net_amount'], bold: true),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Eligible: ${_date(payout['eligible_at'])}',
-                      style: GoogleFonts.inter(
-                          fontSize: 11, color: AppTheme.charcoalMuted),
-                    ),
-                  ),
-                  Text(
-                    payout['payout_id']?.toString() ?? '',
-                    style: GoogleFonts.inter(
-                        fontSize: 10, color: AppTheme.charcoalMuted),
-                  ),
-                ],
-              ),
+              _infoRow('Reference No.',
+                  '${payout['razorpay_payout_id'] ?? payout['booking_id'] ?? ''}'),
+              _infoRow('Payout ID', payout['payout_id']?.toString() ?? ''),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _infoRow(String label, String value, {bool bold = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 2,
+            child: Text(label,
+                style: GoogleFonts.inter(
+                    fontSize: 12, color: AppTheme.charcoalMuted)),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(value,
+                textAlign: TextAlign.end,
+                style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                    color: AppTheme.charcoal)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -587,7 +795,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
             Text(label,
                 style: GoogleFonts.inter(
                     fontSize: 12,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     color:
                         selected ? AppTheme.primary : AppTheme.charcoalLight)),
           ],
@@ -624,7 +832,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
                 child: Text(title,
                     style: GoogleFonts.inter(
                         fontSize: 15,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: AppTheme.charcoal)),
               ),
               if (trailing != null) trailing,
@@ -638,6 +846,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
   }
 
   Widget _amountRow(String label, dynamic paise, {bool bold = false}) {
+    final negative = _paise(paise) < 0;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -646,28 +855,25 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
             child: Text(label,
                 style: GoogleFonts.inter(
                     fontSize: 12,
-                    fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+                    fontWeight: bold ? FontWeight.w700 : FontWeight.w700,
                     color: AppTheme.charcoalLight)),
           ),
-          Text(_moneyFromPaise(paise),
+          Text('${negative ? '-' : ''}${_moneyFromPaise(_paise(paise).abs())}',
               style: GoogleFonts.inter(
                   fontSize: 12,
-                  fontWeight: bold ? FontWeight.w900 : FontWeight.w800,
+                  fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
                   color: bold ? AppTheme.primary : AppTheme.charcoal)),
         ],
       ),
     );
   }
 
-  Widget _actionTile(String title, String buttonLabel, IconData icon) {
+  Widget _actionTile(
+      String title, String buttonLabel, IconData icon, VoidCallback onTap) {
     return _sectionCard(
       title: title,
       child: OutlinedButton.icon(
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('$buttonLabel will be available soon.')),
-          );
-        },
+        onPressed: onTap,
         icon: Icon(icon, size: 16),
         label: Text(buttonLabel),
       ),
@@ -689,7 +895,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
       ),
       child: Text(lower.toUpperCase(),
           style: TextStyle(
-              fontSize: 9, fontWeight: FontWeight.w900, color: color)),
+              fontSize: 9, fontWeight: FontWeight.w700, color: color)),
     );
   }
 
@@ -710,13 +916,14 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
   Widget build(BuildContext context) {
     final payouts = _payouts(context);
     final summary = _summary(payouts);
+    final reviewCount = summary['reviewCount'] as int;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FA),
       appBar: AppBar(
         title: Text('Payouts',
             style: GoogleFonts.inter(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 fontSize: 22,
                 color: AppTheme.charcoal)),
         backgroundColor: Colors.white,
@@ -724,12 +931,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
         actions: [
           IconButton(
             tooltip: 'Download statement',
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                    content: Text('Statement download coming soon.')),
-              );
-            },
+            onPressed: _downloadStatement,
             icon: const Icon(Icons.download_outlined),
           ),
         ],
@@ -738,10 +940,15 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
           labelColor: AppTheme.primary,
           unselectedLabelColor: AppTheme.charcoalLight,
           indicatorColor: AppTheme.primary,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           tabs: const [
             Tab(text: 'Overview'),
+            Tab(text: 'Payout History'),
+            Tab(text: 'Statements'),
+            Tab(text: 'Invoices'),
+            Tab(text: 'Tax Documents'),
             Tab(text: 'Preferences'),
-            Tab(text: 'History'),
           ],
         ),
       ),
@@ -769,7 +976,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
                             Text(_moneyFromPaise(summary['paid']),
                                 style: GoogleFonts.inter(
                                     fontSize: 24,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w600,
                                     color: AppTheme.primary)),
                           ],
                         ),
@@ -790,7 +997,7 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
                             Text('VERIFIED HOST',
                                 style: TextStyle(
                                     fontSize: 9,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                     color: Colors.green.shade800)),
                           ],
                         ),
@@ -798,13 +1005,37 @@ class _HostPayoutsScreenState extends State<HostPayoutsScreen>
                     ],
                   ),
                 ),
+                if (reviewCount > 0)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.amber.shade200),
+                    ),
+                    child: Text(
+                      '$reviewCount settlement(s) need financial review and are excluded from the totals until verified.',
+                      style: GoogleFonts.inter(fontSize: 12),
+                    ),
+                  ),
                 Expanded(
                   child: TabBarView(
                     controller: _tabController,
                     children: [
                       _overview(),
-                      _preferenceForm(),
                       _history(),
+                      _documentTab('Statements',
+                          'Generate a CSV statement for all payout records.',
+                          Icons.receipt_long_outlined),
+                      _documentTab('Invoices',
+                          'Payout invoices are generated from paid payout ledger entries.',
+                          Icons.description_outlined),
+                      _documentTab('Tax Documents',
+                          'TDS and tax documents will appear here once issued by admin.',
+                          Icons.shield_outlined),
+                      _preferenceForm(),
                     ],
                   ),
                 ),

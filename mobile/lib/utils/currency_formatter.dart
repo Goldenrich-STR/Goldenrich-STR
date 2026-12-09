@@ -38,6 +38,16 @@ class CurrencyFormatter {
     return formatted;
   }
 
+  /// Prices shown to guests are whole rupees, like the website
+  /// (₹2,171.16 shows as ₹2,171). Stored prices and payments are unchanged.
+  static String whole(
+    num? amount, {
+    String? currencyCode,
+    bool signed = false,
+  }) =>
+      format(((amount ?? 0).toDouble()).roundToDouble(),
+          currencyCode: currencyCode, signed: signed);
+
   static String formatPaise(
     num? paise, {
     String? currencyCode,

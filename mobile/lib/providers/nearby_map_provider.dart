@@ -51,6 +51,9 @@ class NearbyMapProvider with ChangeNotifier {
   bool get followMe => _followMe;
   int get radiusMeters => _radiusMeters;
 
+  /// The centre of the area whose properties are shown (phone or searched place).
+  UserLocationSnapshot? get searchCenter => _lastFetchLocation ?? _currentLocation;
+
   bool get isBusy =>
       _status == NearbyMapStatus.requestingPermission ||
       _status == NearbyMapStatus.locating ||
@@ -130,8 +133,9 @@ class NearbyMapProvider with ChangeNotifier {
 
   Future<void> setRadius(int meters) async {
     _radiusMeters = meters;
-    if (_currentLocation != null) {
-      await fetchNearbyForLocation(_currentLocation!, force: true);
+    final center = _lastFetchLocation ?? _currentLocation;
+    if (center != null) {
+      await fetchNearbyForLocation(center, force: true);
     } else {
       notifyListeners();
     }
@@ -188,23 +192,45 @@ class NearbyMapProvider with ChangeNotifier {
     }
   }
 
+  /// Where the map shows properties when the phone's location is not available.
+  static const double fallbackLatitude = 19.9975; // Nashik
+  static const double fallbackLongitude = 73.7898;
+  double? _areaLatitude;
+  double? _areaLongitude;
+  double? get areaLatitude => _areaLatitude;
+  double? get areaLongitude => _areaLongitude;
+
   void _handleLocationFailure(LocationFailure failure) {
     _message = failure.message;
     switch (failure.type) {
+      // like the website: without the phone's location the map still opens
+      // and shows the spaces around Nashik
       case LocationFailureType.serviceDisabled:
         _setStatus(NearbyMapStatus.serviceDisabled);
+        _loadFallbackArea();
         break;
       case LocationFailureType.denied:
         _setStatus(NearbyMapStatus.denied);
+        _loadFallbackArea();
         break;
       case LocationFailureType.deniedForever:
         _setStatus(NearbyMapStatus.deniedForever);
+        _loadFallbackArea();
         break;
       case LocationFailureType.timeout:
       case LocationFailureType.unavailable:
         _setStatus(NearbyMapStatus.error);
+        // no GPS fix (common on desktop browsers): still show the spaces around Nashik
+        _loadFallbackArea();
         break;
     }
+  }
+
+  Future<void> _loadFallbackArea() async {
+    _areaLatitude = fallbackLatitude;
+    _areaLongitude = fallbackLongitude;
+    if (_radiusMeters < 20000) _radiusMeters = 20000;
+    await searchThisArea(latitude: fallbackLatitude, longitude: fallbackLongitude);
   }
 
   void _setStatus(NearbyMapStatus value) {

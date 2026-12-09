@@ -17,6 +17,9 @@ import 'host_list_property_screen.dart';
 import 'host_calendar_screen.dart';
 import 'host_payouts_screen.dart';
 import 'host_bookings_screen.dart';
+import 'host_pricing_screen.dart';
+import 'host_reviews_screen.dart';
+import 'host_ical_screen.dart';
 
 class HostDashboardScreen extends StatefulWidget {
   const HostDashboardScreen({super.key});
@@ -400,7 +403,7 @@ class _HostDashboardScreenState extends State<HostDashboardScreen> {
           sum +
           (booking.baseAmount > 0 ? booking.baseAmount : booking.totalAmount),
     );
-    final totalEarningsLabel = CurrencyFormatter.format(totalEarnings);
+    final totalEarningsLabel = CurrencyFormatter.whole(totalEarnings);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -438,11 +441,16 @@ class _HostDashboardScreenState extends State<HostDashboardScreen> {
                       },
                       onListNew: _handleListPropertyTrigger,
                     ),
-                    const SizedBox(height: 28),
-                    const _PortfolioHero(),
-                    const SizedBox(height: 12),
-                    const _DashboardHeroImage(),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 20),
+                    _EarningsBanner(
+                      totalEarningsLabel: totalEarningsLabel,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) => const HostPayoutsScreen()),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     _StatsGrid(
                       items: [
                         _DashboardStatData(
@@ -478,9 +486,7 @@ class _HostDashboardScreenState extends State<HostDashboardScreen> {
                       onFilter: (value) =>
                           setState(() => _filterStatus = value),
                     ),
-                    const SizedBox(height: 14),
-                    _EarningsBanner(totalEarningsLabel: totalEarningsLabel),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 22),
                     _HostVerificationBanner(
                       authProvider: authProvider,
                       onAction: _handleListPropertyTrigger,
@@ -507,6 +513,21 @@ class _HostDashboardScreenState extends State<HostDashboardScreen> {
                         context,
                         MaterialPageRoute(
                             builder: (context) => const HostBookingsScreen()),
+                      ),
+                      onPricing: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) => const HostPricingScreen()),
+                      ),
+                      onReviews: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) => const HostReviewsScreen()),
+                      ),
+                      onSync: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) => const HostIcalScreen()),
                       ),
                     ),
                     const SizedBox(height: 28),
@@ -656,171 +677,63 @@ class _HostDashboardTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth < 370;
-        return Wrap(
-          spacing: compact ? 8 : 12,
-          runSpacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.spaceBetween,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: compact ? constraints.maxWidth - 120 : 240,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+            _SoftIconButton(icon: Icons.arrow_back_rounded, onTap: onBack),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _SoftIconButton(
-                      icon: Icons.arrow_back_rounded, onTap: onBack),
-                  SizedBox(width: compact ? 8 : 12),
-                  Icon(Icons.location_on_rounded,
-                      color: AppTheme.secondary, size: compact ? 30 : 38),
-                  SizedBox(width: compact ? 4 : 8),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'X-SPACE360',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: compact ? 15 : 20,
-                            height: 1,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF07142F),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Host Dashboard',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: compact ? 10 : 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.charcoalMuted,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    'Host Dashboard',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 25,
+                      height: 1.1,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF1B1924),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Manage your properties and track performance',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      height: 1.3,
+                      color: AppTheme.charcoalMuted,
                     ),
                   ),
                 ],
               ),
             ),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: compact ? 124 : 184),
-              child: ElevatedButton.icon(
-                onPressed: onListNew,
-                icon: Icon(Icons.add_rounded,
-                    color: Colors.white, size: compact ? 17 : 20),
-                label: Text(
-                  compact ? 'List New' : 'List New Property',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
-                  foregroundColor: Colors.white,
-                  elevation: 8,
-                  shadowColor: AppTheme.primary.withValues(alpha: 0.25),
-                  padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 10 : 16,
-                      vertical: compact ? 11 : 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  textStyle: GoogleFonts.inter(
-                    fontSize: compact ? 11 : 14,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ),
           ],
-        );
-      },
-    );
-  }
-}
-
-class _PortfolioHero extends StatelessWidget {
-  const _PortfolioHero();
-
-  @override
-  Widget build(BuildContext context) {
-    final compact = MediaQuery.of(context).size.width < 360;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Your Portfolio',
-          style: GoogleFonts.inter(
-            fontSize: compact ? 26 : 30,
-            height: 1.05,
-            fontWeight: FontWeight.w900,
-            color: const Color(0xFF07142F),
-          ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          'Manage your properties and track performance',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(
-            fontSize: 13,
-            height: 1.35,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.charcoalMuted,
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 50,
+          child: ElevatedButton.icon(
+            onPressed: onListNew,
+            icon: const Icon(Icons.add_rounded, size: 20),
+            label: const Text('List New Property'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1B1924),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999)),
+              textStyle:
+                  GoogleFonts.inter(fontSize: 14.5, fontWeight: FontWeight.w600),
+            ),
           ),
         ),
       ],
-    );
-  }
-}
-
-class _DashboardHeroImage extends StatelessWidget {
-  const _DashboardHeroImage();
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: SizedBox(
-        height: 92,
-        width: double.infinity,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset('assets/images/hero_villa.jpg', fit: BoxFit.cover),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.black.withValues(alpha: 0.30),
-                    Colors.black.withValues(alpha: 0.02),
-                  ],
-                ),
-              ),
-            ),
-            Positioned(
-              left: 14,
-              bottom: 12,
-              child: Text(
-                'Grow your hosting business',
-                style: GoogleFonts.inter(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -854,96 +767,78 @@ class _StatsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth < 360;
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: items.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: compact ? 10 : 14,
-            mainAxisSpacing: compact ? 10 : 14,
-            childAspectRatio: compact ? 0.98 : 1.04,
-          ),
-          itemBuilder: (context, index) {
-            final item = items[index];
-            final active = item.filterValue == activeFilter;
-            return InkWell(
-              onTap: () => onFilter(item.filterValue),
-              borderRadius: BorderRadius.circular(20),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: EdgeInsets.all(compact ? 13 : 16),
-                decoration: BoxDecoration(
-                  color: item.tint.withValues(alpha: active ? 0.10 : 0.045),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: item.tint.withValues(alpha: active ? 0.45 : 0.16),
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: items.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        mainAxisExtent: 76,
+      ),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final active = item.filterValue == activeFilter;
+        return InkWell(
+          onTap: () => onFilter(item.filterValue),
+          borderRadius: BorderRadius.circular(18),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: active ? item.tint.withValues(alpha: 0.07) : Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: active ? item.tint : const Color(0xFFE6E6E6),
+                width: active ? 1.5 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: item.tint.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
                   ),
+                  child: Icon(item.icon, color: item.tint, size: 20),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CircleAvatar(
-                      radius: compact ? 20 : 22,
-                      backgroundColor: item.tint.withValues(alpha: 0.12),
-                      child: Icon(item.icon,
-                          color: item.tint, size: compact ? 20 : 22),
-                    ),
-                    const Spacer(),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
                         item.value,
                         style: GoogleFonts.inter(
-                          fontSize: compact ? 26 : 30,
-                          height: 1,
-                          fontWeight: FontWeight.w900,
-                          color: const Color(0xFF07142F),
+                          fontSize: 22,
+                          height: 1.05,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF1B1924),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      item.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: compact ? 11 : 13,
-                        height: 1.15,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.charcoal,
-                      ),
-                    ),
-                    SizedBox(height: compact ? 8 : 10),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            'View all',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              fontSize: compact ? 11 : 13,
-                              fontWeight: FontWeight.w900,
-                              color: item.tint,
-                            ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          item.title,
+                          maxLines: 1,
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: AppTheme.charcoalMuted,
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Icon(Icons.arrow_forward_rounded,
-                            size: compact ? 15 : 17, color: item.tint),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              ],
+            ),
+          ),
         );
       },
     );
@@ -952,80 +847,74 @@ class _StatsGrid extends StatelessWidget {
 
 class _EarningsBanner extends StatelessWidget {
   final String totalEarningsLabel;
+  final VoidCallback onTap;
 
-  const _EarningsBanner({required this.totalEarningsLabel});
+  const _EarningsBanner({required this.totalEarningsLabel, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.of(context).size.width < 360;
-    return Container(
-      padding: EdgeInsets.all(compact ? 14 : 18),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF4FBF6),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.green.withValues(alpha: 0.18)),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: compact ? 23 : 28,
-            backgroundColor: Colors.green.withValues(alpha: 0.12),
-            child: Icon(Icons.account_balance_wallet_rounded,
-                color: Colors.green, size: compact ? 23 : 28),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(22),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 18, 14, 18),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF1B1924), Color(0xFF34303F)],
           ),
-          SizedBox(width: compact ? 10 : 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: compact ? 8 : 16,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        totalEarningsLabel,
-                        style: GoogleFonts.inter(
-                          fontSize: compact ? 22 : 26,
-                          height: 1,
-                          fontWeight: FontWeight.w900,
-                          color: const Color(0xFF07142F),
-                        ),
-                      ),
-                    ),
-                    Text(
-                      'Total Earnings',
-                      style: GoogleFonts.inter(
-                        fontSize: compact ? 12 : 15,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.charcoalMuted,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Lifetime earnings from all bookings',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: compact ? 11 : 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.charcoalMuted,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.account_balance_wallet_rounded,
+                          size: 16, color: Color(0xFFE9C16A)),
+                      const SizedBox(width: 6),
+                      Text('Total Earnings',
+                          style: GoogleFonts.inter(
+                              fontSize: 12.5,
+                              color: Colors.white.withValues(alpha: 0.75))),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      totalEarningsLabel,
+                      style: GoogleFonts.inter(
+                        fontSize: 30,
+                        height: 1.05,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text('Lifetime earnings from all bookings',
+                      style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          color: Colors.white.withValues(alpha: 0.6))),
+                ],
+              ),
             ),
-          ),
-          CircleAvatar(
-            radius: compact ? 20 : 24,
-            backgroundColor: Colors.white,
-            child: const Icon(Icons.arrow_forward_rounded,
-                color: Color(0xFF07142F)),
-          ),
-        ],
+            Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(
+                  color: Colors.white, shape: BoxShape.circle),
+              child: const Icon(Icons.arrow_forward_rounded,
+                  size: 20, color: Color(0xFF1B1924)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1107,7 +996,7 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
           child: Column(
@@ -1118,7 +1007,7 @@ class _SectionHeader extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 23,
                   height: 1.1,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: const Color(0xFF07142F),
                 ),
               ),
@@ -1144,9 +1033,12 @@ class _SectionHeader extends StatelessWidget {
             icon: const Icon(Icons.arrow_forward_rounded),
             style: TextButton.styleFrom(
               foregroundColor: AppTheme.primary,
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               textStyle: GoogleFonts.inter(
                 fontSize: 14,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -1159,54 +1051,44 @@ class _FeatureCardsRow extends StatelessWidget {
   final VoidCallback onCalendar;
   final VoidCallback onPayouts;
   final VoidCallback onBookings;
+  final VoidCallback onPricing;
+  final VoidCallback onReviews;
+  final VoidCallback onSync;
 
   const _FeatureCardsRow({
+    required this.onReviews,
+    required this.onSync,
     required this.onCalendar,
     required this.onPayouts,
     required this.onBookings,
+    required this.onPricing,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 174,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        children: [
-          SizedBox(
-            width: 148,
-            child: _FeatureCard(
-              icon: Icons.calendar_month_rounded,
-              title: 'Property Calendar',
-              subtitle: 'Manage availability and bookings',
-              tint: AppTheme.primary,
-              onTap: onCalendar,
-            ),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 148,
-            child: _FeatureCard(
-              icon: Icons.account_balance_wallet_rounded,
-              title: 'Payouts Manager',
-              subtitle: 'Track earnings and payment history',
-              tint: Colors.green.shade700,
-              onTap: onPayouts,
-            ),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 148,
-            child: _FeatureCard(
-              icon: Icons.flag_rounded,
-              title: 'Booking Manager',
-              subtitle: 'View and manage all bookings',
-              tint: Colors.blue.shade700,
-              onTap: onBookings,
-            ),
-          ),
-        ],
+    final items = [
+      (Icons.calendar_month_rounded, 'Property Calendar', AppTheme.primary, onCalendar),
+      (Icons.account_balance_wallet_rounded, 'Payouts Manager', Colors.green.shade700, onPayouts),
+      (Icons.flag_rounded, 'Booking Manager', Colors.blue.shade700, onBookings),
+      (Icons.sell_rounded, 'Pricing', Colors.orange.shade800, onPricing),
+      (Icons.star_rounded, 'Guest Reviews', Colors.amber.shade800, onReviews),
+      (Icons.sync_rounded, 'Calendar Sync', Colors.teal.shade700, onSync),
+    ];
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: items.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        mainAxisExtent: 112,
+      ),
+      itemBuilder: (_, i) => _FeatureCard(
+        icon: items[i].$1,
+        title: items[i].$2,
+        tint: items[i].$3,
+        onTap: items[i].$4,
       ),
     );
   }
@@ -1215,14 +1097,12 @@ class _FeatureCardsRow extends StatelessWidget {
 class _FeatureCard extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
   final Color tint;
   final VoidCallback onTap;
 
   const _FeatureCard({
     required this.icon,
     required this.title,
-    required this.subtitle,
     required this.tint,
     required this.onTap,
   });
@@ -1231,53 +1111,37 @@ class _FeatureCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(18),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         decoration: BoxDecoration(
-          color: tint.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: tint.withValues(alpha: 0.24)),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFE6E6E6)),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: tint.withValues(alpha: 0.12),
-              child: Icon(icon, color: tint, size: 20),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: tint, size: 23),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 9),
             Text(
               title,
               maxLines: 2,
+              textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
-                fontSize: 14,
-                height: 1.18,
-                fontWeight: FontWeight.w900,
-                color: const Color(0xFF07142F),
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              subtitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 10,
+                fontSize: 12,
                 height: 1.2,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.charcoal,
-              ),
-            ),
-            const Spacer(),
-            Align(
-              alignment: Alignment.centerRight,
-              child: CircleAvatar(
-                radius: 15,
-                backgroundColor: Colors.white,
-                child: Icon(Icons.arrow_forward_rounded, color: tint, size: 15),
+                color: const Color(0xFF1B1924),
               ),
             ),
           ],
@@ -1356,7 +1220,7 @@ class _HostPropertyCard extends StatelessWidget {
                     property.status.replaceAll('_', ' ').toUpperCase(),
                     style: GoogleFonts.inter(
                       fontSize: 11,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       color: statusColor,
                     ),
                   ),
@@ -1375,7 +1239,7 @@ class _HostPropertyCard extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 18,
                   height: 1.15,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: const Color(0xFF07142F),
                 ),
               ),
@@ -1404,7 +1268,7 @@ class _HostPropertyCard extends StatelessWidget {
                     child: _PropertyMetric(
                       label: 'Price',
                       value:
-                          '${CurrencyFormatter.format(property.customerDisplayPrice)}${property.pricingUnitSuffix}',
+                          '${CurrencyFormatter.whole(property.customerDisplayPrice)}${property.pricingUnitSuffix}',
                       alignEnd: true,
                       valueColor: AppTheme.primary,
                     ),
@@ -1443,7 +1307,7 @@ class _HostPropertyCard extends StatelessWidget {
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14)),
                         textStyle: GoogleFonts.inter(
-                            fontWeight: FontWeight.w900, fontSize: 12),
+                            fontWeight: FontWeight.w700, fontSize: 12),
                       ),
                     ),
                   ),
@@ -1464,7 +1328,7 @@ class _HostPropertyCard extends StatelessWidget {
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14)),
                         textStyle: GoogleFonts.inter(
-                            fontWeight: FontWeight.w900, fontSize: 12),
+                            fontWeight: FontWeight.w700, fontSize: 12),
                       ),
                     ),
                   ),
@@ -1541,7 +1405,7 @@ class _PropertyMetric extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: GoogleFonts.inter(
             fontSize: 14,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
             color: valueColor ?? const Color(0xFF07142F),
           ),
         ),
@@ -1600,7 +1464,7 @@ class _HostTrustStrip extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             height: 1.1,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: const Color(0xFF07142F),
                           ),
                         ),
@@ -1637,7 +1501,7 @@ class _SoftIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFFF9F4EC),
+      color: const Color(0xFFF7F7F7),
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
@@ -1857,7 +1721,7 @@ class _DocumentVerificationSheetState
                                     color: Color(0xFF111111),
                                     fontSize: 22,
                                     height: 1.15,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 SizedBox(height: 8),
@@ -1866,7 +1730,7 @@ class _DocumentVerificationSheetState
                                   style: TextStyle(
                                     color: AppTheme.charcoalLight,
                                     fontSize: 10,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                     letterSpacing: 0,
                                   ),
                                 ),
@@ -1938,7 +1802,7 @@ class _DocumentVerificationSheetState
                                     style: TextStyle(
                                       color: AppTheme.charcoal,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                       letterSpacing: 0,
                                     ),
                                   ),
@@ -1950,7 +1814,7 @@ class _DocumentVerificationSheetState
                                     foregroundColor: AppTheme.primary,
                                     textStyle: const TextStyle(
                                       fontSize: 10,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   onPressed: () {
@@ -2021,7 +1885,7 @@ class _DocumentVerificationSheetState
                                 style: TextStyle(
                                   color: AppTheme.charcoalLight,
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: 0,
                                 ),
                               ),
@@ -2086,7 +1950,7 @@ class _DocumentVerificationSheetState
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 14,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
@@ -2132,7 +1996,7 @@ class _DocumentVerificationSheetState
                   color: Color(0xFF111111),
                   fontSize: 13,
                   height: 1.35,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0,
                 ),
               ),
@@ -2144,13 +2008,13 @@ class _DocumentVerificationSheetState
                     TextSpan(text: 'This Short-Term Rental Host Agreement '),
                     TextSpan(
                       text: '("Agreement")',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     TextSpan(text: ' is executed between '),
                     TextSpan(
                       text:
                           'X-Space360 / Golden Rich Financial & Real Estate Solutions Private Limited',
-                      style: TextStyle(fontWeight: FontWeight.w900),
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     TextSpan(
                       text:
@@ -2206,7 +2070,7 @@ class _DocumentVerificationSheetState
               color: Color(0xFF222222),
               fontSize: 13,
               height: 1.35,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
@@ -2360,7 +2224,7 @@ class _DocumentVerificationSheetState
                     Text('Document Verification',
                         style: textTheme.displayMedium?.copyWith(
                             fontSize: 24,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: const Color(0xFF07183A))),
                     const SizedBox(height: 6),
                     Text(
@@ -2547,7 +2411,7 @@ class _DocumentVerificationSheetState
                     Container(
                       padding: const EdgeInsets.all(16.0),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFFCF7),
+                        color: const Color(0xFFFFFFFF),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                             color: AppTheme.primary.withOpacity(0.45)),
@@ -2565,7 +2429,7 @@ class _DocumentVerificationSheetState
                                 child: Text(
                                   'X-Space360 GRP & Owner (Host) Agreement',
                                   style: textTheme.bodyLarge?.copyWith(
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     color: const Color(0xFF07183A),
                                   ),
                                 ),
@@ -2799,7 +2663,7 @@ class _DocumentVerificationSheetState
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 10,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -2842,7 +2706,7 @@ class _DocumentVerificationSheetState
                         isRequired ? 'MANDATORY' : 'OPTIONAL',
                         style: TextStyle(
                           fontSize: 8,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: isRequired
                               ? AppTheme.primary
                               : const Color(0xFF1E4A7A),
@@ -2874,7 +2738,7 @@ class _DocumentVerificationSheetState
                     style: const TextStyle(
                       fontSize: 12,
                       height: 1.15,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.charcoal,
                     ),
                   ),
@@ -2920,7 +2784,7 @@ class _DocumentVerificationSheetState
                               : 'UPLOAD FILE',
                       style: const TextStyle(
                         fontSize: 10,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),

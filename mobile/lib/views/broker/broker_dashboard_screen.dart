@@ -10,6 +10,9 @@ import '../../theme.dart';
 import '../shared/app_shell.dart';
 import '../../models/property_model.dart';
 import '../shared/app_logo.dart';
+import '../../utils/currency_formatter.dart';
+import '../shared/units_review_card.dart';
+import 'broker_owner_kyc_screen.dart';
 
 class BrokerDashboardScreen extends StatefulWidget {
   final String initialTab;
@@ -33,6 +36,9 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
   List<dynamic> _leads = [];
   Map<String, dynamic>? _commissionData;
   List<dynamic> _commissions = [];
+  List<dynamic> _bookings = [];
+  List<dynamic> _tasks = [];
+  Map<String, dynamic>? _analytics;
 
   String _pricingUnitSuffixFor(dynamic property) {
     if (property is PropertyModel) return property.pricingUnitSuffix;
@@ -41,8 +47,9 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
         .toString()
         .toLowerCase()
         .trim();
-    if (category == 'commercial' || category == 'event_venue') return ' / day';
-    return ' / night';
+    final unit = PropertyModel.unitFor('${map['pricing_cycle'] ?? ''}',
+        residential: category != 'commercial' && category != 'event_venue');
+    return ' / $unit';
   }
 
   String _customerDisplayPriceFor(dynamic property) {
@@ -126,10 +133,22 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
         if (propRes.statusCode == 200) {
           _properties = propRes.data['properties'] ?? [];
         }
+      } else if (_activeTab == 'bookings') {
+        final res = await _apiService.dio.get('/broker/bookings');
+        _bookings = res.data['bookings'] ?? [];
+      } else if (_activeTab == 'tasks') {
+        final res = await _apiService.dio.get('/broker/tasks');
+        _tasks = res.data['tasks'] ?? [];
+      } else if (_activeTab == 'analytics' || _activeTab == 'audit') {
+        final res = await _apiService.dio.get('/broker/analytics');
+        _analytics = res.data is Map ? Map<String, dynamic>.from(res.data) : null;
       } else if (_activeTab == 'commissions') {
         final res = await _apiService.dio.get('/broker/commissions');
         if (res.statusCode == 200) {
           _commissionData = res.data['summary'];
+          if (res.data['payout_settings'] is Map) {
+            _fillPayout(Map<String, dynamic>.from(res.data['payout_settings']));
+          }
           _commissions = res.data['commissions'] ?? [];
         }
       }
@@ -271,7 +290,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
                     'Broker Dashboard',
                     style: textTheme.displayMedium?.copyWith(
                       fontSize: 28,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       color: AppTheme.charcoal,
                     ),
                   ),
@@ -309,6 +328,14 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
         return _buildLeadsContent();
       case 'commissions':
         return _buildCommissionsContent();
+      case 'bookings':
+        return _buildBrokerBookingsContent();
+      case 'tasks':
+        return _buildBrokerTasksContent();
+      case 'analytics':
+        return _buildBrokerAnalyticsContent();
+      case 'audit':
+        return _buildBrokerAuditContent();
       default:
         return Container();
     }
@@ -334,8 +361,8 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
               'Pending Verifications', pendingVerify.toString(), null),
           _buildStatCard(
               'Total Commission',
-              'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¹${(totalComm / 100).toStringAsFixed(0)}',
-              'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¹${(paidComm / 100).toStringAsFixed(0)} Paid'),
+              '₹${(totalComm / 100).toStringAsFixed(0)}',
+              '₹${(paidComm / 100).toStringAsFixed(0)} Paid'),
         ]),
         const SizedBox(height: 24),
         // System Shortcuts
@@ -450,7 +477,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
                 value,
                 style: const TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.charcoal),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -470,7 +497,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
                   subtext,
                   style: const TextStyle(
                       fontSize: 8,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.secondary),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -506,7 +533,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 11,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 0,
                   ),
                 ),
@@ -810,7 +837,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
           'Host Network',
           style: TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               color: AppTheme.charcoal),
         ),
         const SizedBox(height: 16),
@@ -896,7 +923,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
                                                   ? AppTheme.secondary
                                                   : Colors.amber[800],
                                               fontSize: 9,
-                                              fontWeight: FontWeight.w900,
+                                              fontWeight: FontWeight.w700,
                                             ),
                                           ),
                                         ),
@@ -983,6 +1010,25 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
                                 onPressed: () => _showHostDocumentsSheet(
                                     context, owner, false),
                               ),
+                              if (!isKycApproved)
+                                TextButton.icon(
+                                  icon: const Icon(Icons.upload_file, size: 16),
+                                  label: const Text('UPLOAD KYC',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold)),
+                                  onPressed: () async {
+                                    final done = await Navigator.push<bool>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => BrokerOwnerKycScreen(
+                                            owner: Map<String, dynamic>.from(
+                                                owner as Map)),
+                                      ),
+                                    );
+                                    if (done == true) _refreshData();
+                                  },
+                                ),
                               if (formattedDate.isNotEmpty)
                                 Text('Registered: $formattedDate',
                                     style: const TextStyle(
@@ -1000,6 +1046,86 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
     );
   }
 
+  String _titleCase(dynamic value) => '${value ?? ''}'
+      .split(RegExp(r'[_\s]+'))
+      .where((w) => w.isNotEmpty)
+      .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+      .join(' ');
+
+  /// Same details as the website's "View Details" window.
+  void _showPropertyDetails(Map prop) {
+    final map = Map<String, dynamic>.from(prop);
+    String text(dynamic v) => '${v ?? ''}'.trim().isEmpty ? 'N/A' : '$v';
+    final address = [map['address'], map['city'], map['state'], map['pin_code']]
+        .where((e) => '${e ?? ''}'.trim().isNotEmpty)
+        .join(', ');
+    final amenities = (map['amenities'] as List? ?? const []);
+    final rows = <MapEntry<String, String>>[
+      MapEntry('Property ID', text(map['property_id'])),
+      MapEntry('Status', text(_titleCase(map['status']))),
+      MapEntry('Property Type', text(_titleCase(map['property_type']))),
+      MapEntry('Category', text(_titleCase(map['category']))),
+      MapEntry('BHK / Config', text(_titleCase(map['bhk_type']))),
+      MapEntry(
+          'Area',
+          ((map['area_sqft'] as num?) ?? 0) == 0
+              ? 'N/A'
+              : '${map['area_sqft']} sqft'),
+      MapEntry(
+          'Price',
+          map['price_per_night'] == null
+              ? 'N/A'
+              : 'Rs. ${CurrencyFormatter.whole(map['price_per_night'] as num?).substring(1)}'),
+      MapEntry('Location', text(map['city'])),
+      if ('${map['description'] ?? ''}'.trim().isNotEmpty)
+        MapEntry('Description', '${map['description']}'.trim()),
+      if (address.isNotEmpty) MapEntry('Full Address', address),
+      if (amenities.isNotEmpty)
+        MapEntry('Amenities', amenities.map(_titleCase).join(', ')),
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.85,
+        maxChildSize: 0.95,
+        builder: (ctx, controller) => ListView(
+          controller: controller,
+          padding: const EdgeInsets.all(20),
+          children: [
+            Text(text(map['title']),
+                style: const TextStyle(
+                    fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 14),
+            for (final r in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r.key.toUpperCase(),
+                        style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.charcoalMuted)),
+                    const SizedBox(height: 2),
+                    Text(r.value,
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+            UnitsReviewCard.fromProperty(map),
+          ],
+        ),
+      ),
+    );
+  }
+
   // 3. PROPERTIES
   Widget _buildPropertiesContent() {
     return Column(
@@ -1009,7 +1135,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
           'Property Inventory',
           style: TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               color: AppTheme.charcoal),
         ),
         const SizedBox(height: 16),
@@ -1071,7 +1197,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
                                         color: AppTheme.charcoalMuted),
                                     const SizedBox(width: 2),
                                     Text(
-                                      '${prop['city']} Ãƒâ€šÂ· ${prop['category']}',
+                                      '${prop['city']} · ${prop['category']}',
                                       style: const TextStyle(
                                           fontSize: 10,
                                           color: AppTheme.charcoalMuted,
@@ -1085,7 +1211,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
                                       MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      'â‚¹${_customerDisplayPriceFor(prop)}${_pricingUnitSuffixFor(prop)}',
+                                      '${CurrencyFormatter.whole(prop['price_per_night'] as num?)}${_pricingUnitSuffixFor(prop)}',
                                       style: const TextStyle(
                                           color: AppTheme.primary,
                                           fontWeight: FontWeight.bold,
@@ -1112,12 +1238,52 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
                                               ? AppTheme.secondary
                                               : Colors.amber[800],
                                           fontSize: 8,
-                                          fontWeight: FontWeight.w900,
+                                          fontWeight: FontWeight.w700,
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton(
+                                    onPressed: () => _showPropertyDetails(prop),
+                                    child: const Text('View Details',
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold)),
+                                  ),
+                                ),
+                                if (_propertyStatus(prop) == 'rejected')
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton.icon(
+                                      icon: const Icon(Icons.replay, size: 16),
+                                      label: const Text('START REWORK',
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold)),
+                                      onPressed: () => _propertyAction(
+                                          prop,
+                                          'start-rework',
+                                          'Moved back to draft for correction'),
+                                    ),
+                                  ),
+                                if (_propertyStatus(prop) == 'draft')
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton.icon(
+                                      icon: const Icon(Icons.send, size: 16),
+                                      label: const Text('SUBMIT FOR VERIFICATION',
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold)),
+                                      onPressed: () => _propertyAction(
+                                          prop,
+                                          'submit-verification',
+                                          'Submitted for verification'),
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
@@ -1140,7 +1306,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
           'Inspection Queue',
           style: TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               color: AppTheme.charcoal),
         ),
         const SizedBox(height: 16),
@@ -1234,7 +1400,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
                                               ? Colors.amber[800]
                                               : AppTheme.secondary,
                                           fontSize: 8,
-                                          fontWeight: FontWeight.w900,
+                                          fontWeight: FontWeight.w700,
                                         ),
                                       ),
                                     ),
@@ -1301,7 +1467,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
               'Lead Pipeline',
               style: TextStyle(
                   fontSize: 20,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   color: AppTheme.charcoal),
             ),
             OutlinedButton.icon(
@@ -1411,7 +1577,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
                                   size: 12, color: AppTheme.charcoalMuted),
                               const SizedBox(width: 4),
                               Text(
-                                '${lead['city']} Ãƒâ€šÂ· ${lead['property_type']?.toString().toUpperCase()}',
+                                '${lead['city']} · ${lead['property_type']?.toString().toUpperCase()}',
                                 style: const TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
@@ -1632,28 +1798,29 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
           'Financial Performance',
           style: TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               color: AppTheme.charcoal),
         ),
+        _payoutCard(),
         const SizedBox(height: 16),
         Row(
           children: [
             Expanded(
                 child: _buildFinanceCard(
                     'Total Revenue',
-                    'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¹${(totalEarned / 100).toStringAsFixed(0)}',
+                    '₹${(totalEarned / 100).toStringAsFixed(0)}',
                     Colors.green)),
             const SizedBox(width: 8),
             Expanded(
                 child: _buildFinanceCard(
                     'Settled',
-                    'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¹${(paid / 100).toStringAsFixed(0)}',
+                    '₹${(paid / 100).toStringAsFixed(0)}',
                     Colors.blue)),
             const SizedBox(width: 8),
             Expanded(
                 child: _buildFinanceCard(
                     'Pending',
-                    'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¹${(pending / 100).toStringAsFixed(0)}',
+                    '₹${(pending / 100).toStringAsFixed(0)}',
                     Colors.amber)),
           ],
         ),
@@ -1697,7 +1864,7 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(
-                                'ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¹${((item['commission_amount'] ?? 0) / 100).toStringAsFixed(0)}',
+                                '₹${((item['commission_amount'] ?? 0) / 100).toStringAsFixed(0)}',
                                 style: const TextStyle(
                                     color: AppTheme.primary,
                                     fontWeight: FontWeight.bold,
@@ -1749,6 +1916,317 @@ class _BrokerDashboardScreenState extends State<BrokerDashboardScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  String _propertyStatus(dynamic prop) =>
+      ((prop is Map ? prop['status'] : null) ?? '').toString().toLowerCase();
+
+  /// Start rework (rejected -> draft) or submit a draft for verification, the
+  /// same two actions the website's Property CRM has.
+  Future<void> _propertyAction(dynamic prop, String action, String done) async {
+    try {
+      await _apiService.dio
+          .post('/broker/properties/${prop['property_id']}/$action');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+      _refreshData();
+    } catch (e) {
+      var msg = 'Action failed. Please try again.';
+      if (e is dio.DioException && e.response?.data is Map) {
+        msg = (e.response!.data['detail'] ?? msg).toString();
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
+  }
+
+  Map<String, dynamic> _payout = {};
+  String _payoutMethod = 'bank';
+  final _payHolder = TextEditingController();
+  final _payBank = TextEditingController();
+  final _payAccount = TextEditingController();
+  final _payIfsc = TextEditingController();
+  final _payUpi = TextEditingController();
+  bool _savingPayout = false;
+
+  void _fillPayout(Map<String, dynamic> p) {
+    _payout = p;
+    _payoutMethod = p['payout_method'] == 'upi' ? 'upi' : 'bank';
+    _payHolder.text = (p['account_holder_name'] ?? '').toString();
+    _payBank.text = (p['bank_name'] ?? '').toString();
+    _payAccount.text = (p['account_number'] ?? '').toString();
+    _payIfsc.text = (p['ifsc_code'] ?? '').toString();
+    _payUpi.text = (p['upi_id'] ?? '').toString();
+  }
+
+  Future<void> _savePayout() async {
+    setState(() => _savingPayout = true);
+    try {
+      final res = await _apiService.dio.put('/broker/commissions/payout-settings',
+          data: {
+            'payout_method': _payoutMethod,
+            'account_holder_name': _payHolder.text.trim(),
+            'bank_name': _payBank.text.trim(),
+            'account_number': _payAccount.text.trim(),
+            'ifsc_code': _payIfsc.text.trim().toUpperCase(),
+            'upi_id': _payUpi.text.trim(),
+          });
+      if (res.data is Map && res.data['payout_settings'] is Map) {
+        _fillPayout(Map<String, dynamic>.from(res.data['payout_settings']));
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Payout settings saved')));
+      }
+    } catch (e) {
+      var msg = 'Could not save payout settings';
+      if (e is dio.DioException && e.response?.data is Map) {
+        msg = (e.response!.data['detail'] ?? msg).toString();
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
+    }
+    if (mounted) setState(() => _savingPayout = false);
+  }
+
+  Widget _payoutCard() {
+    final ready = _payUpi.text.trim().isNotEmpty ||
+        (_payAccount.text.trim().isNotEmpty && _payIfsc.text.trim().isNotEmpty);
+    Widget field(TextEditingController c, String label) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: TextField(
+            controller: c,
+            decoration: InputDecoration(
+                labelText: label, border: const OutlineInputBorder(), isDense: true),
+          ),
+        );
+    return Container(
+      margin: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.stone),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Expanded(
+              child: Text('Payout settings',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            ),
+            Text(ready ? 'READY' : 'NOT SET',
+                style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: ready ? Colors.green : Colors.orange.shade800)),
+          ]),
+          const SizedBox(height: 10),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'bank', label: Text('Bank')),
+              ButtonSegment(value: 'upi', label: Text('UPI')),
+            ],
+            selected: {_payoutMethod},
+            onSelectionChanged: (s) => setState(() => _payoutMethod = s.first),
+          ),
+          const SizedBox(height: 12),
+          if (_payoutMethod == 'bank') ...[
+            field(_payHolder, 'Account holder name'),
+            field(_payBank, 'Bank name'),
+            field(_payAccount, 'Account number'),
+            field(_payIfsc, 'IFSC code'),
+          ] else
+            field(_payUpi, 'UPI ID'),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _savingPayout ? null : _savePayout,
+              child: Text(_savingPayout ? 'Saving...' : 'Save payout settings'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 7. BOOKINGS (same data as the website "Bookings & Reports")
+  Widget _buildBrokerBookingsContent() {
+    if (_bookings.isEmpty) {
+      return _buildEmptyState(Icons.receipt_long_outlined, 'No bookings yet',
+          'Bookings on your hosts\' properties will appear here.');
+    }
+    final money = NumberFormat.decimalPattern('en_IN');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Bookings & Reports',
+            style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.charcoal)),
+        const SizedBox(height: 12),
+        for (final raw in _bookings)
+          Builder(builder: (context) {
+            final b = Map<String, dynamic>.from(raw as Map);
+            final prop = (b['property_summary'] as Map?) ?? const {};
+            final guest = (b['guest_summary'] as Map?) ?? const {};
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                title: Text((prop['title'] ?? 'Property').toString()),
+                subtitle: Text(
+                    '${guest['full_name'] ?? 'Guest'}\n${b['check_in_date'] ?? ''}  to  ${b['check_out_date'] ?? ''}'),
+                isThreeLine: true,
+                trailing: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                        '₹${money.format((b['total_amount'] as num?) ?? 0)}',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text((b['booking_status'] ?? '').toString().toUpperCase(),
+                        style: const TextStyle(fontSize: 10)),
+                  ],
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  // 8. TASKS & ESCALATIONS
+  Widget _buildBrokerTasksContent() {
+    if (_tasks.isEmpty) {
+      return _buildEmptyState(Icons.schedule_outlined, 'No open tasks',
+          'Pending verifications and escalations will show here.');
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Tasks & Escalations',
+            style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.charcoal)),
+        const SizedBox(height: 12),
+        for (final raw in _tasks)
+          Builder(builder: (context) {
+            final t = Map<String, dynamic>.from(raw as Map);
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                title: Text((t['title'] ?? 'Task').toString()),
+                subtitle: Text(
+                    'SLA: ${t['sla_status'] ?? 'N/A'}  |  Age: ${t['age_hours'] ?? 0}h  |  Priority: ${t['priority'] ?? 'normal'}'),
+                trailing: Text((t['status'] ?? 'pending').toString().toUpperCase(),
+                    style: const TextStyle(fontSize: 11)),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  // 10. ACTIVITY & AUDIT
+  Widget _buildBrokerAuditContent() {
+    final events = ((_analytics?['audit'] as Map?)?['recent_events'] as List?) ??
+        const [];
+    if (events.isEmpty) {
+      return _buildEmptyState(Icons.shield_outlined, 'No activity yet',
+          'Your recent actions will be listed here.');
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Activity & Audit',
+            style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.charcoal)),
+        const SizedBox(height: 12),
+        for (final raw in events)
+          Builder(builder: (context) {
+            final e = Map<String, dynamic>.from(raw as Map);
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                title: Text((e['action'] ?? 'Activity').toString()),
+                subtitle: Text(
+                    '${e['module'] ?? ''}  ${e['created_at'] ?? ''}'.trim()),
+                trailing: Text((e['status'] ?? '').toString(),
+                    style: const TextStyle(fontSize: 11)),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  // 9. ANALYTICS
+  Widget _buildBrokerAnalyticsContent() {
+    final a = _analytics;
+    if (a == null) {
+      return _buildEmptyState(Icons.insights_outlined, 'No analytics yet',
+          'Numbers appear once you have hosts, leads and bookings.');
+    }
+    String label(String k) => k
+        .replaceAll('_', ' ')
+        .split(' ')
+        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+    Widget block(String title, Map data) {
+      return Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              for (final e in data.entries)
+                if (e.value is num || e.value is String)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(label(e.key.toString())),
+                        Text(e.value.toString(),
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final summary = a['summary'];
+    final trends = a['trends'];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Analytics',
+            style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.charcoal)),
+        const SizedBox(height: 12),
+        if (summary is Map) block('Summary', summary),
+        if (trends is Map)
+          for (final e in trends.entries)
+            if (e.value is Map) block(label(e.key.toString()), e.value as Map),
+      ],
     );
   }
 
@@ -2018,7 +2496,7 @@ class _VerificationSubmissionSheetState
           label.toUpperCase(),
           style: const TextStyle(
               fontSize: 8,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: AppTheme.charcoalMuted,
               letterSpacing: 0),
         ),
@@ -2240,7 +2718,7 @@ class _VerificationSubmissionSheetState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Submit Visit ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ $propTitle',
+                        'Submit Visit – $propTitle',
                         style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -2273,6 +2751,26 @@ class _VerificationSubmissionSheetState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // --- Units the host listed: check each one on the visit ---
+                  if (_property != null) ...[
+                    UnitsReviewCard(
+                      unitLabel: _property!.pricingUnitLabel,
+                      hasUnits: _property!.hasUnits,
+                      units: [
+                        for (final u in _property!.units)
+                          {
+                            'name': u.name,
+                            'tier': u.tier,
+                            'price_per_night': u.rawPrice,
+                            'max_guests': u.maxGuests,
+                            'bhk_type': u.bhkType,
+                            'images': u.images,
+                            'area_sqft': u.areaSqft,
+                          }
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   // --- Property Details Section ---
                   Container(
                     padding: const EdgeInsets.all(16),
@@ -2298,7 +2796,7 @@ class _VerificationSubmissionSheetState
                           'PROPERTY IMAGES',
                           style: TextStyle(
                               fontSize: 8,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.charcoalMuted,
                               letterSpacing: 0),
                         ),
@@ -2380,7 +2878,7 @@ class _VerificationSubmissionSheetState
                           'FULL ADDRESS',
                           style: TextStyle(
                               fontSize: 8,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.charcoalMuted,
                               letterSpacing: 0),
                         ),
@@ -2400,7 +2898,7 @@ class _VerificationSubmissionSheetState
                           'DESCRIPTION',
                           style: TextStyle(
                               fontSize: 8,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.charcoalMuted,
                               letterSpacing: 0),
                         ),
@@ -2422,7 +2920,7 @@ class _VerificationSubmissionSheetState
                           'AMENITIES',
                           style: TextStyle(
                               fontSize: 8,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.charcoalMuted,
                               letterSpacing: 0),
                         ),
@@ -2610,7 +3108,7 @@ class _VerificationSubmissionSheetState
 
                   const SizedBox(height: 8),
                   const Text(
-                    'Tip: allow location access when prompted ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ we auto-fill coordinates from your device GPS.',
+                    'Tip: allow location access when prompted – we auto-fill coordinates from your device GPS.',
                     style:
                         TextStyle(fontSize: 9, color: AppTheme.charcoalMuted),
                   ),
