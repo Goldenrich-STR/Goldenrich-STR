@@ -1,5 +1,7 @@
 import CampaignOfferStrip, { useCampaignOffer } from '../components/CampaignOfferStrip';
+import { offerDates } from '../components/CampaignOfferPopup';
 import CampaignOfferPopup from '../components/CampaignOfferPopup';
+import { useChristmas, SnowFall, SantaHat, GiftsBackdrop } from '../components/ChristmasTheme';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
@@ -2420,6 +2422,8 @@ const CollectionsSection = ({
     navigate(getPropertyUrl(col));
   };
 
+  const isXmas = useChristmas();
+
   const scroll = (dir) => {
     if (sliderRef.current) {
       sliderRef.current.scrollBy({ left: dir === 'left' ? -360 : 360, behavior: 'smooth' });
@@ -2431,6 +2435,7 @@ const CollectionsSection = ({
       <div className="relative z-10 mx-auto w-full max-w-[1216px] px-4 md:px-8">
         <ScrollReveal duration="duration-[800ms]">
           <div className="relative left-1/2 mb-10 w-screen -translate-x-1/2 overflow-hidden bg-[#F8F3E8] py-10 md:mb-12 md:py-12">
+            {isXmas && <GiftsBackdrop />}
             <div className="relative z-10 mx-auto w-full max-w-[1216px] px-4 md:px-8">
             <div className="mb-6 flex items-end justify-between gap-4">
               <h2 className="font-serif-hero text-[20px] md:text-[28px] font-semibold text-[#1E1E1E]">
@@ -2728,6 +2733,7 @@ const CollectionsSection = ({
 
 const LandingPage = () => {
   const campaignOffer = useCampaignOffer();
+  const isXmas = useChristmas();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const exploreMenuCloseTimerRef = React.useRef(null);
@@ -2972,8 +2978,18 @@ const LandingPage = () => {
   };
 
   const heroSlides = React.useMemo(() => {
+    // A Christmas campaign gets its own festive first slide, worded from the live offer.
+    if (isXmas && campaignOffer && /christmas|xmas/i.test(campaignOffer.name || '')) {
+      return [{
+        src: '/assets/hero/christmas-fireside.jpg',
+        mobilePosition: 'center center',
+        duration: 14000,
+        title: `${campaignOffer.name} - ${campaignOffer.discount_percent}% Off`,
+        subtitle: `Celebrate Christmas with family at a cosy stay. Offer valid ${offerDates(campaignOffer)}.`
+      }, ...DEFAULT_HERO_SLIDES];
+    }
     return DEFAULT_HERO_SLIDES;
-  }, []);
+  }, [campaignOffer, isXmas]);
 
   const [currentHeroSlide, setCurrentHeroSlide] = useState(0);
   const [loadedHeroSlides, setLoadedHeroSlides] = useState(() => new Set([0]));
@@ -3002,15 +3018,30 @@ const LandingPage = () => {
   const loadedHeroRef = React.useRef(loadedHeroSlides);
   loadedHeroRef.current = loadedHeroSlides;
 
+  // When the slide list changes (the Christmas slide arrives with the live offer), start again from slide 1.
+  React.useEffect(() => {
+    setCurrentHeroSlide(0);
+    setLoadedHeroSlides(new Set([0]));
+    heroElapsedRef.current = 0;
+  }, [heroSlides.length]);
+
+  // Every slide stays 5 seconds, unless it asks for longer with `duration` (the Christmas slide does).
+  const heroSlidesRef = React.useRef(heroSlides);
+  heroSlidesRef.current = heroSlides;
+  const heroElapsedRef = React.useRef(0);
+  React.useEffect(() => { heroElapsedRef.current = 0; }, [currentHeroSlide]);
   React.useEffect(() => {
     const timer = setInterval(() => {
+      heroElapsedRef.current += 500;
       setCurrentHeroSlide((prev) => {
-        const next = (prev + 1) % heroSlides.length;
+        const wait = heroSlidesRef.current[prev]?.duration || 5000;
+        if (heroElapsedRef.current < wait) return prev;
+        const next = (prev + 1) % heroSlidesRef.current.length;
         return loadedHeroRef.current.has(next) ? next : prev;
       });
-    }, 5000);
+    }, 500);
     return () => clearInterval(timer);
-  }, [heroSlides.length]);
+  }, []);
 
   React.useEffect(() => {
     const nextIndex = (currentHeroSlide + 1) % heroSlides.length;
@@ -3739,7 +3770,8 @@ const LandingPage = () => {
         )}
         <div className="max-w-[1440px] mx-auto w-full h-full relative z-10 flex justify-between items-center px-4 md:px-8">
           {/* Left Logo */}
-          <div className="flex items-center cursor-pointer" onClick={() => navigate('/')}>
+          <div className="relative flex items-center cursor-pointer" onClick={() => navigate('/')}>
+            {isXmas && <SantaHat />}
             <img
               src={isNavScrolled ? "/logo.png" : "/logo-white-text.png"}
               alt="X-Space360 Logo"
@@ -4039,6 +4071,7 @@ const LandingPage = () => {
 
           {/* ── 35% dark overlay ── */}
           <div className="absolute inset-0 bg-black/35 z-10 transition-opacity duration-1000" />
+          {isXmas && <SnowFall count={55} />}
 
         </div>
 

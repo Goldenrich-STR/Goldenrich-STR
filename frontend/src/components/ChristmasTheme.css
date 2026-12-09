@@ -1,0 +1,96 @@
+/* Christmas decorations: all absolute, none of them take clicks. */
+.xmas-snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 15; }
+.xmas-snow i {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px rgb(255 255 255 / 70%);
+  animation: xmas-fall linear infinite;
+}
+@keyframes xmas-fall {
+  0% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(calc(var(--drift) * 0.5), 50vh, 0); }
+  100% { transform: translate3d(var(--drift), 105vh, 0); }
+}
+
+.xmas-hat {
+  position: absolute;
+  left: -2px;
+  top: -17px;
+  width: 34px;
+  height: auto;
+  transform: rotate(-4deg);
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 30%));
+}
+@media (min-width: 768px) { .xmas-hat { left: -1px; top: -21px; width: 42px; } }
+
+.xmas-cap {
+  position: absolute;
+  left: 0;
+  top: -30px;
+  width: 100%;
+  height: 56px;
+  pointer-events: none;
+  z-index: 2;
+  filter: drop-shadow(0 3px 3px rgb(30 60 100 / 22%));
+}
+
+.xmas-spark { animation: xmas-twinkle 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.xmas-drift { display: block; width: 100%; height: 48px; pointer-events: none; }
+.xmas-drift-flip { transform: scaleY(-1); }
+
+/* Pink festive band behind "Discover Our Collection" */
+.xmas-backdrop { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.xmas-pink { background: #fde7e6; }
+.xmas-garland-wrap { position: absolute; left: 0; right: 0; top: 0; height: 44px; pointer-events: none; z-index: 3; }
+.xmas-garland { position: absolute; left: 0; top: 0; width: 100%; height: 44px; }
+.xmas-bulb {
+  position: absolute; width: 11px; height: 16px; border-radius: 50% 50% 55% 55%;
+  transform: translateX(-50%); box-shadow: 0 0 8px 1px currentColor; opacity: 0.95;
+  animation: xmas-bulb 2.2s ease-in-out infinite;
+}
+.xmas-bulb-tiny { width: 8px; height: 11px; opacity: 0.8; }
+@keyframes xmas-bulb { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.xmas-flake { position: absolute; width: 34px; height: 34px; opacity: 0.7; animation: xmas-twinkle 4s ease-in-out infinite; }
+@keyframes xmas-twinkle { 0%, 100% { transform: scale(0.85) rotate(0); opacity: 0.4; } 50% { transform: scale(1.1) rotate(20deg); opacity: 0.85; } }
+.xmas-mound { position: absolute; right: 0; bottom: 0; width: 320px; height: 44px; }
+.xmas-deer-pos { position: absolute; height: auto; }
+
+/* Santa's sleigh crosses the page above the footer */
+.xmas-sleigh-lane { position: absolute; left: 0; right: 0; top: -92px; height: 110px; overflow: hidden; pointer-events: none; z-index: 5; }
+.xmas-sleigh { position: absolute; top: 6px; left: 0; width: 230px; height: auto; animation: xmas-fly 24s linear infinite; }
+.xmas-deer { animation: xmas-bob 0.9s ease-in-out infinite; transform-origin: 70px 60px; }
+@keyframes xmas-fly {
+  0% { transform: translate(-260px, 18px) rotate(4deg); }
+  50% { transform: translate(50vw, -6px) rotate(-3deg); }
+  100% { transform: translate(calc(100vw + 40px), 14px) rotate(3deg); }
+}
+@keyframes xmas-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+.xmas-snowman { width: 86px; height: auto; pointer-events: none; }
+.xmas-wave { transform-origin: 94px 112px; animation: xmas-wave 1.6s ease-in-out infinite; }
+@keyframes xmas-wave { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(14deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snow i, .xmas-sleigh, .xmas-deer, .xmas-wave, .xmas-flake, .xmas-bulb { animation: none; }
+  .xmas-sleigh { left: 20px; }
+}
+@media (max-width: 767px) {
+  .xmas-sleigh { width: 150px; }
+  .xmas-sleigh-lane { top: -64px; height: 76px; }
+  .xmas-deer-pos { display: none; }
+  .xmas-mound { width: 180px; }
+}
+
+.xmas-prop { position: absolute; height: auto; pointer-events: none; user-select: none; }
+.xmas-prop-lights { left: 8px; top: 38px; width: 92px; transform: rotate(-8deg); opacity: 0.95; }
+.xmas-prop-bells { right: 14px; top: 34px; width: 70px; transform: rotate(8deg); transform-origin: 50% 0; animation: xmas-ring 3.4s ease-in-out infinite; }
+@keyframes xmas-ring { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(10deg); } }
+.xmas-prop-tree { right: 96px; bottom: 0; width: 104px; }
+.xmas-prop-tree2 { right: 204px; bottom: 0; width: 66px; }
+.xmas-prop-gift { left: 1.4%; bottom: 0; width: 58px; }
+.xmas-prop-gift2 { left: 4.6%; bottom: 0; width: 40px; }
+@media (max-width: 1100px) { .xmas-prop-tree, .xmas-prop-tree2, .xmas-prop-gift, .xmas-prop-gift2, .xmas-prop-lights { display: none; } }
+@media (prefers-reduced-motion: reduce) { .xmas-prop-bells { animation: none; } }

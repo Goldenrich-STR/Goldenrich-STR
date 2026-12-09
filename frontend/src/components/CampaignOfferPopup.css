@@ -11,7 +11,19 @@
   min-width: 0;
   transform-origin: center;
 }
-.campaign-offer-photo { padding: 10px 10px 0; }
+/* Ticket look: a photo card and a coupon card with half-circle notches where they meet. */
+.campaign-offer-dialog { filter: drop-shadow(0 18px 30px rgb(15 23 42 / 30%)); }
+.campaign-offer-photo {
+  padding: 10px 10px 16px;
+  background: #fff;
+  border-radius: 26px 26px 0 0;
+  -webkit-mask:
+    radial-gradient(circle 12px at 0 100%, #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 100%, #0000 97%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 12px at 0 100%, #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 100%, #0000 97%, #000) right / 51% 100% no-repeat;
+}
 .campaign-offer-image {
   display: block;
   width: 100%;
@@ -19,25 +31,76 @@
   aspect-ratio: 16 / 9;
   object-fit: cover;
 }
-.campaign-offer-body { padding: clamp(12px, 2vh, 22px) 24px 22px; }
-.campaign-offer-discount { padding: 6px 18px; font-size: 18px; }
-.campaign-offer-name {
-  margin: 10px 0 0;
-  font-size: clamp(22px, 4.2vh, 36px);
-  overflow-wrap: anywhere;
+.campaign-offer-body {
+  position: relative;
+  padding: clamp(12px, 2vh, 20px) 24px 22px;
+  background: #fff;
+  border-radius: 0 0 26px 26px;
+  -webkit-mask:
+    radial-gradient(circle 12px at 0 0, #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 0, #0000 97%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 12px at 0 0, #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 0, #0000 97%, #000) right / 51% 100% no-repeat;
 }
-.campaign-offer-divider { margin-top: 12px; margin-bottom: 12px; }
-.campaign-offer-dates { margin-top: 6px; }
-.campaign-offer-terms { margin-top: 12px; padding: 5px 0; }
-.campaign-offer-explore { margin-top: 12px; padding-top: 13px; padding-bottom: 13px; }
+.campaign-offer-body::before {
+  content: '';
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 0;
+  border-top: 2px dashed #cfd2dc;
+}
+.campaign-offer-eyebrow {
+  margin: 4px 0 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #9a9aa6;
+}
+/* the "scratch card" coupon box with a shimmer sweeping over it */
+.campaign-offer-discount {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  padding: 8px 26px;
+  border: 2px dashed #d98a99;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff5f7, #ffe9ee);
+  color: #c4566b;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+.campaign-offer-discount::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 75%) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: campaign-shimmer 3.2s ease-in-out infinite;
+}
+@keyframes campaign-shimmer { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+.campaign-offer-name {
+  margin: 12px 0 0;
+  font-size: clamp(22px, 4.2vh, 34px);
+  overflow-wrap: anywhere;
+  color: #1f1f2b;
+}
+.campaign-offer-dates-label { margin: 12px 0 0; font-size: 12px; color: #9a9aa6; }
+.campaign-offer-dates { margin-top: 2px; font-size: 15px; font-weight: 700; color: #1f1f2b; }
+.campaign-offer-terms { margin-top: 12px; padding: 5px 0; color: #6b6b78; }
+.campaign-offer-terms:hover { color: #1f1f2b; }
+.campaign-offer-explore { margin-top: 12px; padding-top: 14px; padding-bottom: 14px; background: #1f1f2b; }
+.campaign-offer-explore:hover { background: #000; }
+@media (prefers-reduced-motion: reduce) { .campaign-offer-discount::after { animation: none; } }
 @media (max-width: 380px) {
   .campaign-offer-body { padding-left: 16px; padding-right: 16px; }
-  .campaign-offer-photo span { font-size: 9px; letter-spacing: 0.12em; }
 }
 @media (max-height: 600px) {
   .campaign-offer-body { padding-top: 10px; padding-bottom: 14px; }
   .campaign-offer-name { margin-top: 8px; font-size: 24px; }
-  .campaign-offer-divider { margin-top: 8px; margin-bottom: 8px; }
   .campaign-offer-terms { margin-top: 6px; }
   .campaign-offer-explore { margin-top: 6px; }
 }
@@ -51,7 +114,6 @@
   .campaign-offer-photo { padding: 10px; }
   .campaign-offer-photo > div { height: 100%; }
   .campaign-offer-image { height: 100%; min-height: 260px; aspect-ratio: auto; }
-  .campaign-offer-photo span { right: 10px; left: 10px; font-size: 9px; }
   .campaign-offer-body { padding-top: 18px; }
   .campaign-offer-name { padding: 0 12px; }
 }

@@ -52,7 +52,7 @@ export default function CampaignOfferStrip({ campaign }) {
       </span>
       <span className="landing-campaign-strip-name" title={campaign.name}>{campaign.name}</span>
       <span className="landing-campaign-strip-dates"><span>Event Dates</span>{offerDates(campaign)}</span>
-      <Link to={'/offers/'+encodeURIComponent(campaign.campaign_id)} className="landing-campaign-strip-explore" aria-label={`Explore properties in ${campaign.name}`}>Explore <span aria-hidden="true">→</span></Link>
+      <Link to={'/offers/'+encodeURIComponent(campaign.campaign_id)} className="landing-campaign-strip-explore" aria-label={`Explore properties in ${campaign.name}`}>Explore <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12h16M14 5l7 7-7 7"/></svg></Link>
     </div>
   </aside>;
 }

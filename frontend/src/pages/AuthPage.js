@@ -17,7 +17,7 @@ const AssignmentSearchSelect = ({ label, value, onChange, options, codeKey, plac
   const selected = safeOptions.find((item) => item?.[codeKey] === value);
   const displayCode = selected?.[codeKey] ? String(selected[codeKey]) : '';
   const displayName = selected?.full_name ? String(selected.full_name) : 'Assigned user';
-  const displayValue = open ? query : selected ? `${displayCode} - ${displayName}` : '';
+  const displayValue = open ? query : selected ? displayCode : '';
   const normalizedQuery = query.trim().toLowerCase();
   const filteredOptions = normalizedQuery
     ? safeOptions.filter((item) => `${item?.[codeKey] || ''} ${item?.full_name || ''}`.toLowerCase().includes(normalizedQuery))
@@ -46,6 +46,9 @@ const AssignmentSearchSelect = ({ label, value, onChange, options, codeKey, plac
           value={displayValue}
         />
         <ChevronDown className={`pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 transition ${open ? 'rotate-180' : ''}`} />
+        {selected && !open && (
+          <p className="mt-1.5 break-all px-1 text-xs font-semibold leading-snug text-gray-600">{displayCode} - {displayName}</p>
+        )}
         {open && (
           <div className="absolute left-0 right-0 top-full z-[9999] mt-2 max-h-56 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-1.5 shadow-2xl">
             {filteredOptions.length ? filteredOptions.map((item) => {
@@ -64,11 +67,11 @@ const AssignmentSearchSelect = ({ label, value, onChange, options, codeKey, plac
                   className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition ${isSelected ? 'bg-[#f7efd2]' : 'hover:bg-gray-55'}`}
                 >
                   <span className="min-w-0">
-                    <span className="flex items-center gap-2 truncate text-sm font-extrabold text-charcoal">
-                      <span className="truncate">{code}</span>
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-extrabold text-charcoal">
+                      <span className="break-all">{code}</span>
                       {item.assignment_type && <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-emerald-700">{String(item.assignment_type).replace('_', ' ')}</span>}
                     </span>
-                    <span className="block truncate text-xs font-semibold text-gray-500">{item?.full_name ? String(item.full_name) : 'No name available'}</span>
+                    <span className="block break-words text-xs font-semibold text-gray-500">{item?.full_name ? String(item.full_name) : 'No name available'}</span>
                   </span>
                   {isSelected && <Check className="h-4 w-4 shrink-0 text-emerald-600" />}
                 </button>
@@ -102,8 +105,12 @@ const AuthPage = ({ isAdminLogin = false, isMdLogin = false, defaultRole = null 
   const [showRegisterPassword, setShowRegisterPassword] = useState(false);
   const [registerPasswordError, setRegisterPasswordError] = useState('');
   
+  const rememberedEmail = (() => {
+    try { return localStorage.getItem('xspace360_remember_email') || ''; } catch (err) { return ''; }
+  })();
+  const [rememberMe, setRememberMe] = useState(Boolean(rememberedEmail));
   const [loginData, setLoginData] = useState({
-    email: '',
+    email: rememberedEmail,
     password: ''
   });
   
@@ -131,7 +138,7 @@ const AuthPage = ({ isAdminLogin = false, isMdLogin = false, defaultRole = null 
   }, [availableEmployees]);
   const hostSecondaryCopy = {
     label: 'Telecaller LG Code',
-    placeholder: 'Search telecaller code or name',
+    placeholder: 'Select telecaller',
     emptyLabel: 'No telecaller code found',
     codeKey: 'employee_code',
   };
@@ -324,6 +331,10 @@ const AuthPage = ({ isAdminLogin = false, isMdLogin = false, defaultRole = null 
       : await login(loginData.email, loginData.password);
     
     if (result.success) {
+      try {
+        if (rememberMe) localStorage.setItem('xspace360_remember_email', loginData.email);
+        else localStorage.removeItem('xspace360_remember_email');
+      } catch (err) { /* storage unavailable */ }
       let authenticatedUser = result.user;
       if (refreshUser) {
         const refreshedUser = await refreshUser();
@@ -523,12 +534,12 @@ const AuthPage = ({ isAdminLogin = false, isMdLogin = false, defaultRole = null 
         <div className="hidden md:block md:w-[42%] p-3 h-full">
           <div className="relative w-full h-full rounded-2xl overflow-hidden shadow-sm">
             <img
-              src="https://images.unsplash.com/photo-1675657144361-98ae33e6b6f9?auto=format&fit=crop&q=80&w=800"
+              src="/assets/auth/auth-forest.jpg"
               alt="X-Space360 Villa"
-              className="absolute inset-0 w-full h-full object-cover blur-[2.5px] scale-105"
+              className="absolute inset-0 w-full h-full object-cover"
             />
             {/* Linear overlay */}
-            <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/15 to-black/60 z-10" />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-black/65 z-10" />
             
             {/* Overlay Text Content */}
             <div className="relative z-20 h-full p-6 flex flex-col justify-between text-white text-center">
@@ -578,8 +589,8 @@ const AuthPage = ({ isAdminLogin = false, isMdLogin = false, defaultRole = null 
               {isMdLogin ? 'MD Executive Sign In' : isAdminLogin ? 'Admin Sign In' : 'Welcome to X-Space360'}
             </h3>
             <div className="relative mb-4 h-[128px] overflow-hidden rounded-2xl">
-              <img src="https://images.unsplash.com/photo-1675657144361-98ae33e6b6f9?auto=format&fit=crop&q=80&w=800" alt="" className="absolute inset-0 h-full w-full object-cover" />
-              <div className="absolute inset-0 bg-black/45" />
+              <img src="/assets/auth/auth-forest.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/25 to-black/55" />
               <div className="relative z-10 flex h-full flex-col items-center justify-center gap-1.5 px-5 text-center text-white">
                 <p className="font-sans text-[17px] font-extrabold leading-tight tracking-tight drop-shadow-sm">
                   {!isLogin && registerData.role === 'host' ? <>List Your Property.<br />Maximize Your Earnings</> : <>Book a Room.<br />Enjoy A Villa Getaway</>}
@@ -646,7 +657,7 @@ const AuthPage = ({ isAdminLogin = false, isMdLogin = false, defaultRole = null 
                       onClick={() => navigate(`/forgot-password?login=${encodeURIComponent(isMdLogin ? '/md/login' : isAdminLogin ? '/admin/login' : '/login')}`)}
                       className="text-[13px] font-medium text-[#2563eb] hover:underline"
                     >
-                      Forgot?
+                      Forgot password?
                     </button>
                   </div>
                   <div className="relative">
@@ -669,6 +680,16 @@ const AuthPage = ({ isAdminLogin = false, isMdLogin = false, defaultRole = null 
                     </button>
                   </div>
                 </div>
+
+                <label className="flex cursor-pointer select-none items-center gap-2 text-[13px] font-medium text-gray-600">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300 accent-[#1b1924]"
+                  />
+                  Remember me
+                </label>
 
                 <button
                   type="submit"
@@ -861,14 +882,14 @@ const AuthPage = ({ isAdminLogin = false, isMdLogin = false, defaultRole = null 
  
                     {/* Broker/RM and telecaller dropdowns for Host role */}
                     {registerData.role === 'host' && (
-                      <div className="grid grid-cols-2 gap-3 text-left animate-fade-in">
+                      <div className="grid grid-cols-1 gap-3 text-left animate-fade-in">
                         <AssignmentSearchSelect
                           codeKey="lg_code"
                           emptyLabel="No broker or RM code found"
                           label="RM / Broker Code"
                           onChange={(code) => setRegisterData({ ...registerData, lg_code: code, employee_code: '' })}
                           options={availableBrokers}
-                          placeholder="Search broker/RM code or name"
+                          placeholder="Select RM / Broker"
                           value={registerData.lg_code}
                         />
                         <AssignmentSearchSelect

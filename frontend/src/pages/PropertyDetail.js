@@ -2186,7 +2186,10 @@ const PropertyDetail = () => {
         <div className="relative group mb-5 animate-slide-up" data-testid="gallery">
           {isSignatureSeries && <SeriesRibbon className="absolute left-0.5 top-5 z-30" />}
           {!isSignatureSeries && propertyType && (
-            <span className="pointer-events-none absolute left-3 top-3 z-30 rounded-full bg-white/95 px-3 py-1 text-[12px] font-medium text-charcoal shadow">{propertyType}</span>
+            <span className="pointer-events-none absolute left-0 top-5 z-30 flex items-center gap-1 rounded-r-full bg-gradient-to-b from-[#E9C16A] to-[#D29A35] py-[5px] pl-2.5 pr-2.5 text-[10.5px] font-bold text-white shadow-md">
+              <BadgeCheck className="h-3 w-3" />{propertyType}
+              <span className="absolute -bottom-1 left-0 h-1 w-1.5 bg-[#8A5F17] [clip-path:polygon(0_0,100%_0,100%_100%)]" />
+            </span>
           )}
           <div className="absolute right-3 top-3 z-30 flex items-center gap-2">
             <ShareDropdown
@@ -2203,7 +2206,15 @@ const PropertyDetail = () => {
             </button>
           </div>
           <div className="grid grid-cols-1 gap-2 overflow-hidden rounded-2xl lg:grid-cols-4">
-            <div className="lg:col-span-2 lg:row-span-2 relative overflow-hidden group/main bg-stone-200 aspect-[4/3] lg:aspect-auto rounded-xl">
+            <div
+              className="lg:col-span-2 lg:row-span-2 relative overflow-hidden group/main bg-stone-200 aspect-[4/3] lg:aspect-auto rounded-xl"
+              onTouchStart={(e) => { e.currentTarget.dataset.sx = String(e.touches[0].clientX); }}
+              onTouchEnd={(e) => {
+                const n = resolvedImages.length;
+                const dx = e.changedTouches[0].clientX - Number(e.currentTarget.dataset.sx || 0);
+                if (n > 1 && Math.abs(dx) > 40) setImgIdx((i) => (dx < 0 ? (i + 1) % n : (i - 1 + n) % n));
+              }}
+            >
               {/* Skeleton / Placeholder state while image is loading */}
               <div className="absolute inset-0 bg-stone-200 animate-pulse flex items-center justify-center pointer-events-none z-0">
                 <Camera className="w-10 h-10 text-stone-400 opacity-40" />
@@ -2275,9 +2286,23 @@ const PropertyDetail = () => {
                 )}
               </button>
             ))}
+            {resolvedImages.length > 1 && (
+              <div className="pointer-events-none absolute bottom-5 left-4 z-20 flex items-center gap-1 lg:hidden" data-testid="gallery-dots">
+                {resolvedImages.slice(0, 10).map((_, i) => (
+                  <span key={i} className={`rounded-full bg-white transition-all ${i === imgIdx ? 'h-[7px] w-[7px]' : 'h-[5px] w-[5px] opacity-60'}`} />
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowGallery(true)}
+              className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-[12px] font-semibold text-charcoal shadow-lg lg:hidden"
+            >
+              <Grid className="h-3.5 w-3.5" /> View Photos
+            </button>
             <button 
               onClick={() => setShowGallery(true)}
-              className="absolute bottom-6 right-6 glass px-6 py-3 rounded-2xl border border-white/40 shadow-premium flex items-center space-x-2 hover:bg-white transition-all group/btn z-20"
+              className="absolute bottom-6 right-6 glass px-6 py-3 rounded-2xl border border-white/40 shadow-premium hidden lg:flex items-center space-x-2 hover:bg-white transition-all group/btn z-20"
             >
                <Grid className="w-4 h-4 text-terracotta group-hover/btn:rotate-90 transition-transform" />
                <span className="text-xs font-bold tracking-tight text-charcoal uppercase tracking-widest">{t('showAllPhotos')}</span>

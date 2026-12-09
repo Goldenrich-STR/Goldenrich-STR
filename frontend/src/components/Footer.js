@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, Facebook, Instagram, Linkedin, MapPin, Mail, Phone } from 'lucide-react';
 import LegalDocument from './LegalDocument';
+import { useChristmas, SnowFall, Garland, Snowman } from './ChristmasTheme';
 
 const WhatsAppIcon = ({ className }) => (
   <svg viewBox="0 0 24 24" className={className} fill="currentColor">
@@ -46,6 +47,7 @@ const DEFAULT_FOOTER_DATA = {
 };
 
 export default function Footer({ cmsContent }) {
+  const isXmas = useChristmas();
   const navigate = useNavigate();
   const [footerPopup, setFooterPopup] = useState(null);
 
@@ -88,7 +90,14 @@ export default function Footer({ cmsContent }) {
   return (
     <>
       {/* Modern Sleek Dark Footer Section */}
-      <footer className="relative overflow-hidden bg-[#0A121D] text-white border-t border-white/10">
+      <footer className={`relative overflow-hidden bg-[#0A121D] text-white ${isXmas ? '' : 'border-t border-white/10'}`}>
+        {isXmas && (
+          <>
+            <Garland className="!top-0" stringColor="#caa24b" />
+            <SnowFall count={34} />
+            <Snowman className="pointer-events-none absolute bottom-3 right-28 z-[2] hidden md:block" />
+          </>
+        )}
         <div className="relative z-10 mx-auto max-w-7xl px-6 py-10 md:px-10 md:py-20 lg:px-12 lg:py-24">
           {/* Main Grid Layout */}
           <div className="grid grid-cols-1 gap-0 md:grid-cols-3 md:gap-12 lg:grid-cols-5 xl:gap-10">
