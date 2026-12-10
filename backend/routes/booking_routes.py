@@ -282,7 +282,7 @@ def _blocked_date_query(
 
     Stay checkout is exclusive, while event venue end dates are inclusive.
     """
-    start_operator = "$lte" if category == "event_venue" or pricing_cycle == "hourly" else "$lt"
+    start_operator = "$lte" if category == "event_venue" or pricing_cycle == "hourly" or (category == "commercial" and check_in_iso == check_out_iso) else "$lt"
     return {
         "property_id": property_id,
         "start_date": {start_operator: check_out_iso},
@@ -546,7 +546,7 @@ async def _build_booking_quote(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid booking dates")
 
     is_hourly = _is_hourly_commercial(property_dict)
-    if check_in > check_out or (check_in == check_out and property_dict.get("category") != "event_venue" and not is_hourly):
+    if check_in > check_out or (check_in == check_out and property_dict.get("category") not in {"commercial", "event_venue"} and not is_hourly):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Check-out date must be after check-in date")
     daily_hours = _hourly_booking_duration(property_dict, payload.start_time, payload.end_time) if is_hourly else None
     booking_days = ((check_out - check_in).days + 1) if is_hourly else None
@@ -585,6 +585,8 @@ async def _build_booking_quote(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Property is unavailable for selected dates")
 
     num_units = (check_out - check_in).days
+    if property_dict.get("category") == "commercial" and check_in == check_out:
+        num_units = 1
     if is_hourly:
         num_units = daily_hours * booking_days
     elif property_dict.get("category") == "event_venue":
@@ -808,7 +810,7 @@ async def _create_booking_for_guest(
         check_out = booking_data.check_out_date
         
         is_hourly = _is_hourly_commercial(property_dict)
-        if check_in > check_out or (check_in == check_out and property_dict.get("category") != "event_venue" and not is_hourly):
+        if check_in > check_out or (check_in == check_out and property_dict.get("category") not in {"commercial", "event_venue"} and not is_hourly):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Check-out date must be after check-in date"
@@ -919,6 +921,8 @@ async def _create_booking_for_guest(
         
         # Calculate pricing
         num_nights = (check_out - check_in).days
+        if property_dict.get("category") == "commercial" and check_in == check_out:
+            num_nights = 1
         if is_hourly:
             num_nights = duration_hours
         elif property_dict.get("category") == "event_venue":

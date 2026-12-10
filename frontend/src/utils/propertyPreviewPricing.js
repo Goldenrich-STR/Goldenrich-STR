@@ -1,6 +1,6 @@
 // Preview dates follow checkout: event-venue end dates are inclusive.
 export const previewQuoteDates = (checkIn, checkOut, category) => {
-  if (category === 'event_venue') {
+  if (category === 'event_venue' || (category === 'commercial' && checkIn && checkOut === checkIn)) {
     return { checkIn: checkIn || null, checkOut: checkOut || checkIn || null };
   }
   if (checkIn && (!checkOut || checkOut <= checkIn)) {

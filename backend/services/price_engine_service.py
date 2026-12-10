@@ -216,7 +216,7 @@ async def calculate_booking_base_price(db, property_dict: dict, check_in, check_
         property_dict,
         check_in,
         check_out,
-        include_end=category == "event_venue",
+        include_end=category == "event_venue" or (category == "commercial" and parse_date(check_in) == parse_date(check_out)),
     )
 
 

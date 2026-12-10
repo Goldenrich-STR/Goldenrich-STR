@@ -1483,6 +1483,7 @@ const PropertyDetail = () => {
       return Math.max(1, diff + 1);
     }
     
+    if (property?.category === 'commercial' && diff === 0) return 1;
     return Math.max(0, diff);
   }, [checkIn, checkOut, property?.category]);
 
