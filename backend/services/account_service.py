@@ -97,8 +97,20 @@ def is_cancelled_booking(booking: dict) -> bool:
         booking.get("payment_status"),
         booking.get("refund_status"),
     ))
+    # A captured-payment webhook can confirm a hold after the reaper expired it.
+    # Preserve that expiry history, but do not treat it as a current cancellation.
+    recovered_expiry = (
+        booking.get("cancellation_reason") == "soft_lock_expired"
+        and booking.get("booking_status") == "confirmed"
+        and is_paid_booking(booking)
+        and bool(_booking_payment_reference(booking))
+        and not booking.get("cancellation_status")
+        and not booking.get("refund_status")
+        and not booking.get("refund_initiated_at")
+        and not booking.get("refunded_at")
+    )
     cancelled_at = _first_present(
-        booking.get("cancelled_at"),
+        None if recovered_expiry else booking.get("cancelled_at"),
         booking.get("canceled_at"),
         booking.get("cancellation_date"),
         booking.get("refund_initiated_at"),
