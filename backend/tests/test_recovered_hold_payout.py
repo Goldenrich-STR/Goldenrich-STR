@@ -60,3 +60,44 @@ def test_sweep_creates_only_recovered_hold_and_is_repeat_safe(monkeypatch):
     assert asyncio.run(service.sweep_payout_eligibility(db)) == 1
     assert asyncio.run(service.sweep_payout_eligibility(db)) == 0
     assert payouts == [{"booking_id": "recovered"}]
+
+@pytest.mark.parametrize("changes,visible", [
+    ({}, True),
+    ({"cancellation_reason": "guest_cancelled"}, False),
+    ({"booking_status": "cancelled"}, False),
+    ({"refund_status": "refunded"}, False),
+])
+def test_admin_payout_endpoint_matches_sweep_guard(monkeypatch, changes, visible):
+    from copy import deepcopy
+    from routes import admin_account_routes as routes
+    booking = recovered(base_amount=14300, discount_amount=2200,
+                        total_amount=15519.93, **changes)
+    payout = {"payout_id": "payout", "booking_id": "recovered",
+              "host_id": "host", "property_id": "property",
+              "status": "needs_destination", "net_amount": 1210000}
+
+    class Cursor:
+        def sort(self, *args): return self
+        def skip(self, *args): return self
+        def limit(self, *args): return self
+        async def to_list(self, **kwargs): return [deepcopy(payout)]
+
+    class Payouts:
+        def find(self, *args): return Cursor()
+        update_one = AsyncMock()
+
+    class Bookings:
+        async def find_one(self, query, projection):
+            return {key: value for key, value in booking.items() if projection.get(key)}
+
+    empty = SimpleNamespace(find_one=AsyncMock(return_value={}))
+    db = SimpleNamespace(payouts=Payouts(), bookings=Bookings(), users=empty, properties=empty)
+    monkeypatch.setattr(routes, "sweep_payout_eligibility", AsyncMock(return_value=0))
+    monkeypatch.setattr(routes, "calculate_host_payout_breakdown", AsyncMock(return_value={
+        "gross_amount": 1210000, "net_amount": 1210000, "tds_amount": 0}))
+    result = asyncio.run(routes.list_payouts(status=None, limit=50, skip=0,
+                                            current_user={"role": "admin"}, db=db))
+    assert result["total"] == int(visible)
+    if visible:
+        assert result["payouts"][0]["net_amount"] == 1210000
+        assert result["payouts"][0]["booking"]["cancelled_at"] == booking["cancelled_at"]

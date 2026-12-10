@@ -26,6 +26,7 @@ from models.transaction import (
 from models.user import UserRole
 from services.account_service import (
     process_auto_eligible_payouts,
+    is_cancelled_booking,
     ensure_refund_for_cancelled_paid_booking,
     create_refund_request,
     approve_refund_request,
@@ -1906,6 +1907,12 @@ async def list_payouts(
                 "employee_id": 1,
                 "employee_code": 1,
                 "rm_code": 1,
+                "cancellation_reason": 1,
+                "razorpay_payment_id": 1,
+                "payment_id": 1,
+                "payment_confirmation": 1,
+                "payment_reference": 1,
+                "payment_ref": 1,
                 "cancelled_at": 1,
                 "canceled_at": 1,
                 "cancellation_date": 1,
@@ -1963,29 +1970,9 @@ async def list_payouts(
                 "verification_role": 1,
             },
         )
-        booking_status_text = " ".join(str(value or "").strip().lower() for value in (
-            (booking or {}).get("status"),
-            (booking or {}).get("booking_status"),
-            (booking or {}).get("payment_status"),
-            (booking or {}).get("refund_status"),
-            p.get("status"),
-            p.get("booking_status"),
-            p.get("payment_status"),
-            p.get("refund_status"),
-        ))
-        cancelled_at = _first_present(
-            (booking or {}).get("cancelled_at"),
-            (booking or {}).get("canceled_at"),
-            (booking or {}).get("cancellation_date"),
-            (booking or {}).get("refund_initiated_at"),
-            (booking or {}).get("refunded_at"),
-            p.get("cancelled_at"),
-            p.get("canceled_at"),
-            p.get("cancellation_date"),
-            p.get("refund_initiated_at"),
-            p.get("refunded_at"),
-        )
-        if cancelled_at or any(word in booking_status_text for word in ("cancelled", "canceled", "refund_initiated", "refunded")):
+        # Apply the same cancellation guard as the payout sweep. Recovered,
+        # paid holds retain expiry history without being current cancellations.
+        if is_cancelled_booking(booking or {}) or is_cancelled_booking(p):
             continue
 
         p["host"] = host
