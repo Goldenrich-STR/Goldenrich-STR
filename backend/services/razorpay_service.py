@@ -8,6 +8,7 @@ import uuid
 import hmac
 import hashlib
 import time
+from urllib.parse import urlsplit
 from typing import Dict, Optional
 
 import contextvars
@@ -31,6 +32,13 @@ class _TimeoutSession(requests.Session):
         # The SDK may supply its own 10-second timeout. The application owns
         # this bound, including the separate order creation/recovery limits.
         kwargs["timeout"] = order_http_timeout_var.get() or self._default_timeout
+        # Order creation/reconciliation can run concurrently in SDK threads.
+        # Isolate these requests from the singleton client's idle connection pool
+        # and mutable Session state. Preserve SDK auth, TLS verification and headers.
+        if urlsplit(url).path.rstrip('/') == '/v1/orders':
+            with requests.Session() as session:
+                session.headers['Connection'] = 'close'
+                return session.request(method, url, **kwargs)
         return super().request(method, url, **kwargs)
 
 
@@ -95,7 +103,7 @@ class RazorpayService:
         timeout = float(os.getenv("RAZORPAY_ASYNC_TIMEOUT_SECONDS", "15"))
         if operation == "create_booking_order":
             # Allow the bounded POST plus one read-only reconciliation GET to finish.
-            timeout = max(timeout, 45.0)
+            timeout = max(timeout, 30.0)
         method = getattr(self, operation)
         try:
             return await asyncio.wait_for(
@@ -145,22 +153,23 @@ class RazorpayService:
         if not self.client:
             return {"success": False, "error": "Razorpay live keys are not configured"}
 
+        started = time.monotonic()
         try:
             order_data = {"amount": amount, "currency": currency, "payment_capture": 1}
             if receipt:
                 order_data["receipt"] = receipt[:40]
             order = self.client.order.create(data=order_data)
-            logger.info(f"Razorpay order created: {order['id']}")
+            logger.info("Razorpay order created receipt=%s order=%s elapsed=%.2fs", receipt, order['id'], time.monotonic() - started)
             return {"success": True, "order": order}
         except Exception as e:
-            logger.error(f"Failed to create Razorpay order: {str(e)}")
+            logger.error("Failed to create Razorpay order receipt=%s elapsed=%.2fs error=%s", receipt, time.monotonic() - started, str(e))
             return {"success": False, "error": str(e)}
 
     def find_booking_order(self, amount: int, currency: str, receipt: str) -> Dict:
         """Read-only recovery; never create another order after an ambiguous POST."""
         if not self.client or not receipt:
             return {"success": False, "uncertain": True}
-        token = order_http_timeout_var.set((3.05, 8.0))
+        token = order_http_timeout_var.set((3.05, 5.0))
         try:
             result = self.client.order.all({"receipt": receipt[:40], "count": 100})
             matches = [order for order in (result or {}).get("items", [])
@@ -181,7 +190,7 @@ class RazorpayService:
 
     def create_booking_order(self, amount: int, currency: str = "INR", receipt: Optional[str] = None) -> Dict:
         """One POST only, then receipt reconciliation if its outcome is unknown."""
-        token = order_http_timeout_var.set((3.05, 20.0))
+        token = order_http_timeout_var.set((3.05, 12.0))
         try:
             result = self.create_order(amount, currency, receipt)
         finally:

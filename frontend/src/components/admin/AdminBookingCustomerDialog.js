@@ -1,6 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 export default function AdminBookingCustomerDialog({ propertyTitle, busy, error, onCancel, onSubmit }) {
   const [customer, setCustomer] = useState({ full_name: '', phone: '', email: '' });
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    setWaiting(false);
+    if (!busy) return undefined;
+    const timer = setTimeout(() => setWaiting(true), 5000);
+    return () => clearTimeout(timer);
+  }, [busy]);
   const panel = useRef(null);
   const submitting = useRef(false);
   const submit = async e => {
@@ -34,7 +41,8 @@ export default function AdminBookingCustomerDialog({ propertyTitle, busy, error,
         <label className="block text-sm font-semibold">Customer name<input autoComplete="off" required minLength={2} maxLength={120} value={customer.full_name} disabled={busy} onChange={e => setCustomer({ ...customer, full_name:e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
         <label className="block text-sm font-semibold">Mobile number<input type="tel" autoComplete="off" required minLength={8} maxLength={30} placeholder="Mobile number with country code" value={customer.phone} disabled={busy} onChange={e => setCustomer({ ...customer, phone:e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
         <label className="block text-sm font-semibold">Email address<input type="email" autoComplete="off" required maxLength={254} value={customer.email} disabled={busy} onChange={e => setCustomer({ ...customer, email:e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
-        {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{typeof error === 'string' ? error : 'Please check the customer details and retry.'}</p>}
+        {busy && <p role="status" aria-live="polite" className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900"><span aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-800" />{waiting ? 'Still waiting for the payment gateway. Please keep this window open.' : 'Preparing secure checkout…'}</p>}
+        {!busy && error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{typeof error === 'string' ? error : 'Please check the customer details and retry.'}</p>}
         <p className="text-xs text-slate-500">Continue to the normal payment checkout. A booking is confirmed only after the payment is verified.</p>
         <div className="flex flex-wrap justify-end gap-3"><button type="button" disabled={busy} onClick={onCancel} className="rounded-lg border px-4 py-3">Cancel</button><button type="submit" disabled={busy} className="rounded-lg bg-emerald-800 px-4 py-3 font-bold text-white disabled:opacity-50">{busy ? 'Creating booking...' : 'Continue to payment'}</button></div>
       </form>
