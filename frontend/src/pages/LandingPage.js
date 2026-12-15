@@ -1,5 +1,4 @@
 import CampaignOfferStrip, { useCampaignOffer } from '../components/CampaignOfferStrip';
-import { offerDates } from '../components/CampaignOfferPopup';
 import CampaignOfferPopup from '../components/CampaignOfferPopup';
 import { useChristmas, SnowFall, SantaHat, GiftsBackdrop } from '../components/ChristmasTheme';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -2978,18 +2977,19 @@ const LandingPage = () => {
   };
 
   const heroSlides = React.useMemo(() => {
-    // A Christmas campaign gets its own festive first slide, worded from the live offer.
-    if (isXmas && campaignOffer && /christmas|xmas/i.test(campaignOffer.name || '')) {
+    // The festive first slide is fully built into the page for all of December.
+    // Nothing here comes from the admin panel or the offer.
+    if (isXmas) {
       return [{
         src: '/assets/hero/christmas-fireside.jpg',
         mobilePosition: 'center center',
         duration: 14000,
-        title: `${campaignOffer.name} - ${campaignOffer.discount_percent}% Off`,
-        subtitle: `Celebrate Christmas with family at a cosy stay. Offer valid ${offerDates(campaignOffer)}.`
+        title: 'Christmas Stays for the Whole Family',
+        subtitle: 'Celebrate Christmas with family at a cosy stay.'
       }, ...DEFAULT_HERO_SLIDES];
     }
     return DEFAULT_HERO_SLIDES;
-  }, [campaignOffer, isXmas]);
+  }, [isXmas]);
 
   const [currentHeroSlide, setCurrentHeroSlide] = useState(0);
   const [loadedHeroSlides, setLoadedHeroSlides] = useState(() => new Set([0]));
