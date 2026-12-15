@@ -61,6 +61,7 @@ import {
 } from 'lucide-react';
 import HostSupportWidget from '../components/HostSupportWidget';
 import HostWorkspaceShell from '../components/HostWorkspaceShell';
+import { realNearbyPlaces } from '../lib/nearbyPlaces';
 
 const SUBSCRIPTION_UPI = {
   id: 'goldenrich123@idfcbank',
@@ -931,7 +932,7 @@ const HostListProperty = () => {
             latitude: p.latitude !== null && p.latitude !== undefined ? String(p.latitude) : '',
             longitude: p.longitude !== null && p.longitude !== undefined ? String(p.longitude) : '',
             google_maps_url: p.google_maps_url || '',
-            nearby_places: p.nearby_places || [],
+            nearby_places: realNearbyPlaces(p.nearby_places),
             area_sqft: p.area_sqft !== null && p.area_sqft !== undefined ? String(p.area_sqft) : '',
             max_guests: p.max_guests !== null && p.max_guests !== undefined ? String(p.max_guests) : 6,
             has_units: !!p.has_units,
@@ -941,7 +942,7 @@ const HostListProperty = () => {
               area_sqft: u.area_sqft !== null && u.area_sqft !== undefined ? String(u.area_sqft) : '',
               max_guests: u.max_guests !== null && u.max_guests !== undefined ? String(u.max_guests) : '2',
               bhk_type: u.bhk_type || '',
-              tier: u.tier || '',
+              tier: u.tier || 'standard',
               images: Array.isArray(u.images) ? u.images : [],
               price_per_night: u.price_per_night !== null && u.price_per_night !== undefined ? String(u.price_per_night) : '',
             })),
@@ -1131,6 +1132,51 @@ const HostListProperty = () => {
     setClassPhotos(tier, classPhotosOf(tier).filter((_, i) => i !== index));
   };
 
+  // Rooms of one class can look different (3 cottages, each with its own bed and view), so a class can also
+  // keep a separate set of photos for every room.
+  const [splitClasses, setSplitClasses] = useState({});
+  const isSplitClass = (group) => {
+    if (group.key in splitClasses) return splitClasses[group.key];
+    return group.units.length > 1 && new Set(group.units.map((u) => (u.images || []).join('|'))).size > 1;
+  };
+  const switchClassSplit = (group, split) => {
+    setSplitClasses((current) => ({ ...current, [group.key]: split }));
+    if (!split) {
+      const first = group.units.find((u) => Array.isArray(u.images) && u.images.length)?.images || [];
+      setClassPhotos(group.key, first);
+    }
+  };
+  const setUnitPhotos = (unitId, images) => {
+    update({ units: (form.units || []).map((u) => (u.unit_id === unitId ? { ...u, images } : u)) });
+  };
+  const handleUnitPhotos = async (unitId, fileList) => {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    const unit = (form.units || []).find((u) => u.unit_id === unitId);
+    const existing = Array.isArray(unit?.images) ? unit.images : [];
+    const room = Math.max(0, MAX_UNIT_PHOTOS - existing.length);
+    if (room === 0) { setError(`Each room can have up to ${MAX_UNIT_PHOTOS} photos`); return; }
+    setUnitPhotoBusy(`unit:${unitId}`);
+    setError('');
+    const added = [];
+    try {
+      for (const file of files.slice(0, room)) {
+        const data = await uploadAPI.uploadImage(file);
+        if (data?.url && !existing.includes(data.url) && !added.includes(data.url)) added.push(data.url);
+      }
+      if (added.length) setUnitPhotos(unitId, [...existing, ...added]);
+      if (files.length > room) setError(`Only ${room} more photo(s) fit for this room (max ${MAX_UNIT_PHOTOS}).`);
+    } catch (err) {
+      setError(formatError(err, 'Photo upload failed'));
+    } finally {
+      setUnitPhotoBusy('');
+    }
+  };
+  const removeUnitPhoto = (unitId, index) => {
+    const unit = (form.units || []).find((u) => u.unit_id === unitId);
+    setUnitPhotos(unitId, (unit?.images || []).filter((_, i) => i !== index));
+  };
+
   const removeUnit = (unitId) => {
     update({ units: (form.units || []).filter((u) => u.unit_id !== unitId) });
   };
@@ -1215,7 +1261,7 @@ const HostListProperty = () => {
     try {
       const placesRes = await propertyAPI.getNearbyPlaces(Number(lat), Number(lng));
       if (placesRes.data && placesRes.data.places) {
-        update({ nearby_places: placesRes.data.places });
+        update({ nearby_places: realNearbyPlaces(placesRes.data.places) });
       }
     } catch (err) {
       console.error("Failed to fetch nearby places:", err);
@@ -1500,6 +1546,13 @@ const HostListProperty = () => {
       const notYouTube = (value) => value && !/(?:youtube\.com|youtu\.be)\//i.test(value);
       if (notYouTube(form.youtube_short_url)) return 'The YouTube Short link must be a youtube.com or youtu.be link';
       if (notYouTube(form.youtube_long_url)) return 'The YouTube video link must be a youtube.com or youtu.be link (a share.google or other short link will not play)';
+      if (unitsActive) {
+        const withoutPhotos = (form.units || []).find((u) => !Array.isArray(u.images) || u.images.length === 0);
+        if (withoutPhotos) {
+          setPhotoMode('units');
+          return `Add at least 1 photo for "${withoutPhotos.name || 'each unit'}" under Room photos. Every unit needs its own photos.`;
+        }
+      }
       if (form.images.length < 3) return 'Add at least 3 photos';
       if (form.images.length > 15) return 'Maximum 15 photos allowed';
       const uncategorised = form.images.findIndex((img) => !String(img.split('#')[1] || '').trim());
@@ -1779,7 +1832,7 @@ const HostListProperty = () => {
           area_sqft: u.area_sqft ? Number(u.area_sqft) : null,
           max_guests: Number(u.max_guests) || 1,
           bhk_type: u.bhk_type || null,
-          tier: u.tier || null,
+          tier: u.tier || 'standard',
           images: Array.isArray(u.images) && u.images.length ? u.images : classPhotosOf(u.tier),
           price_per_night: u.price_per_night ? Number(u.price_per_night) : null,
         }))
@@ -2258,6 +2311,8 @@ const HostListProperty = () => {
                           area_sqft: '',
                           max_guests: '2',
                           bhk_type: unitBhkOptions[0]?.value || '',
+                          tier: 'standard',
+                          images: [],
                           price_per_night: '',
                         }];
                       }
@@ -2732,7 +2787,7 @@ const HostListProperty = () => {
                                 className="w-full max-w-[320px] rounded-md border border-transparent bg-transparent px-1.5 py-0.5 -ml-1.5 text-sm font-bold text-charcoal outline-none transition hover:border-slate-300 focus:border-slate-500 focus:bg-white"
                               />
                               <p className="text-[11px] font-semibold text-slate-500">{unit.area_sqft ? `${unit.area_sqft} sq.ft · ` : ''}{unit.max_guests} guests</p>
-                              <UnitClassSelect allowNone className="mt-1 !py-1 !text-[11px]" testid={`pricing-unit-tier-${index}`} value={unit.tier || ''} onChange={(v) => updateUnit(unit.unit_id, { tier: v })} customClasses={customUnitClasses} />
+                              <UnitClassSelect allowNone className="mt-1 !py-1 !text-[11px]" testid={`pricing-unit-tier-${index}`} value={unit.tier || 'standard'} onChange={(v) => updateUnit(unit.unit_id, { tier: v })} customClasses={customUnitClasses} />
                             </div>
                             <div className="flex items-center gap-1.5">
                               <span className="text-sm font-bold text-slate-500">₹</span>
@@ -3234,7 +3289,7 @@ const HostListProperty = () => {
                 <div className="mb-1 flex flex-wrap gap-2" role="tablist" aria-label="Photo type">
                   {[
                     ['property', 'Property photos', 'Shared by the whole property'],
-                    ['units', 'Room photos', 'One set of photos for each class (Deluxe, Premium...)'],
+                    ['units', 'Room photos', 'Required for every unit (shared by a class, or one set per room)'],
                   ].map(([key, label, hint]) => (
                     <button
                       key={key}
@@ -3253,52 +3308,102 @@ const HostListProperty = () => {
               {unitsActive && photoMode === 'units' && (form.units || []).length > 0 ? (
                 <div className="space-y-4" data-testid="unit-photos">
                   <p className="text-sm text-charcoal-light">
-                    Add photos once for each class. Every room of that class shows the same photos, so Deluxe photos appear on all your Deluxe rooms. Up to {MAX_UNIT_PHOTOS} photos per class. Property photos stay in the other tab.
+                    Every unit needs at least 1 photo. If the rooms of a class look the same, add the photos once and all of them show it. If each room looks different (for example 3 cottages), choose "Different photos for each room". Up to {MAX_UNIT_PHOTOS} photos each. Property photos stay in the other tab.
                   </p>
                   {unitClasses.map((group) => {
                     const photos = classPhotosOf(group.key);
                     const busy = unitPhotoBusy === group.key;
+                    const split = isSplitClass(group);
+                    const photoGrid = (list, label, onRemove) => (
+                      <div className="mt-3 grid grid-cols-3 gap-2 md:grid-cols-5">
+                        {list.map((src, photoIndex) => (
+                          <div key={src + photoIndex} className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-gray-100 bg-gray-50">
+                            <img src={getImageUrl(String(src).split('#')[0])} alt={`${label} photo ${photoIndex + 1}`} className="h-full w-full object-cover" />
+                            {photoIndex === 0 && <span className="absolute left-1 top-1 rounded-full bg-slate-900 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">Cover</span>}
+                            <button
+                              type="button"
+                              onClick={() => onRemove(photoIndex)}
+                              className="absolute right-1 top-1 rounded-full bg-white/90 p-1.5 text-red-600 shadow-sm hover:bg-red-50"
+                              aria-label={`Remove photo ${photoIndex + 1} of ${label}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    );
                     return (
                       <div key={group.key} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-charcoal">{group.label}</p>
                             <p className="text-[11px] font-semibold text-charcoal-light">
-                              {group.units.length} room{group.units.length === 1 ? '' : 's'}: {group.units.map((u) => u.name || 'Unnamed').join(', ')} · {photos.length} photo{photos.length === 1 ? '' : 's'}
+                              {group.units.length} room{group.units.length === 1 ? '' : 's'}: {group.units.map((u) => u.name || 'Unnamed').join(', ')}
+                              {split ? '' : ` · ${photos.length} photo${photos.length === 1 ? '' : 's'}`}
                             </p>
                           </div>
-                          <label className={`inline-flex cursor-pointer items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-black ${busy ? 'pointer-events-none opacity-60' : ''}`}>
-                            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                            <span>{busy ? 'Uploading...' : `Add ${group.label} photos`}</span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              multiple
-                              className="hidden"
-                              data-testid={`class-photo-input-${group.key}`}
-                              onChange={(e) => { handleClassPhotos(group.key, e.target.files); e.target.value = ''; }}
-                            />
-                          </label>
+                          {!split && (
+                            <label className={`inline-flex cursor-pointer items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-black ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+                              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                              <span>{busy ? 'Uploading...' : `Add ${group.label} photos`}</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                className="hidden"
+                                data-testid={`class-photo-input-${group.key}`}
+                                onChange={(e) => { handleClassPhotos(group.key, e.target.files); e.target.value = ''; }}
+                              />
+                            </label>
+                          )}
                         </div>
-                        {photos.length > 0 ? (
-                          <div className="mt-3 grid grid-cols-3 gap-2 md:grid-cols-5">
-                            {photos.map((src, photoIndex) => (
-                              <div key={src + photoIndex} className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-gray-100 bg-gray-50">
-                                <img src={getImageUrl(String(src).split('#')[0])} alt={`${group.label} photo ${photoIndex + 1}`} className="h-full w-full object-cover" />
-                                {photoIndex === 0 && <span className="absolute left-1 top-1 rounded-full bg-slate-900 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">Cover</span>}
-                                <button
-                                  type="button"
-                                  onClick={() => removeClassPhoto(group.key, photoIndex)}
-                                  className="absolute right-1 top-1 rounded-full bg-white/90 p-1.5 text-red-600 shadow-sm hover:bg-red-50"
-                                  aria-label={`Remove photo ${photoIndex + 1} of ${group.label}`}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
+                        {group.units.length > 1 && (
+                          <div className="mt-3 inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-[11px] font-bold" role="group" aria-label={`${group.label} photo style`}>
+                            {[[false, 'Same photos for all rooms'], [true, 'Different photos for each room']].map(([value, label]) => (
+                              <button
+                                key={label}
+                                type="button"
+                                onClick={() => switchClassSplit(group, value)}
+                                className={`rounded-lg px-3 py-1.5 transition ${split === value ? 'bg-slate-900 text-white' : 'text-charcoal-light hover:text-charcoal'}`}
+                              >
+                                {label}
+                              </button>
                             ))}
                           </div>
+                        )}
+                        {split ? (
+                          <div className="mt-3 space-y-3">
+                            {group.units.map((unit) => {
+                              const unitPhotos = Array.isArray(unit.images) ? unit.images : [];
+                              const unitBusy = unitPhotoBusy === `unit:${unit.unit_id}`;
+                              return (
+                                <div key={unit.unit_id} className="rounded-xl border border-gray-100 bg-slate-50/60 p-3" data-testid={`room-photos-${unit.unit_id}`}>
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-xs font-bold text-charcoal">{unit.name || 'Unnamed room'} <span className="font-semibold text-charcoal-light">· {unitPhotos.length} photo{unitPhotos.length === 1 ? '' : 's'}</span></p>
+                                    <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-950 px-3 py-2 text-[11px] font-bold text-white transition hover:bg-black ${unitBusy ? 'pointer-events-none opacity-60' : ''}`}>
+                                      {unitBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                                      <span>{unitBusy ? 'Uploading...' : 'Add photos'}</span>
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        multiple
+                                        className="hidden"
+                                        data-testid={`unit-photo-input-${unit.unit_id}`}
+                                        onChange={(e) => { handleUnitPhotos(unit.unit_id, e.target.files); e.target.value = ''; }}
+                                      />
+                                    </label>
+                                  </div>
+                                  {unitPhotos.length > 0
+                                    ? photoGrid(unitPhotos, unit.name || 'room', (index) => removeUnitPhoto(unit.unit_id, index))
+                                    : <p className="mt-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 p-3 text-center text-xs font-semibold text-amber-800">Photos are required for this room.</p>}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : photos.length > 0 ? (
+                          photoGrid(photos, group.label, (index) => removeClassPhoto(group.key, index))
                         ) : (
-                          <p className="mt-3 rounded-lg border border-dashed border-gray-200 p-4 text-center text-xs text-charcoal-light">No {group.label} photos yet. Guests will see the property photos for these rooms.</p>
+                          <p className="mt-3 rounded-lg border border-dashed border-amber-300 bg-amber-50 p-4 text-center text-xs font-semibold text-amber-800">No {group.label} photos yet. Add at least 1 photo; it is required before you can continue.</p>
                         )}
                       </div>
                     );

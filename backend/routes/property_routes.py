@@ -1130,25 +1130,11 @@ async def get_nearby_places(
             "UB City Luxury Mall",
             "Commercial Street Bazaar",
         ]
-    # Generic fallback: generate dynamic nearby landmarks using standard categories
+    # Unknown location: return nothing. We used to invent placeholder landmarks ("Historic Metro Station",
+    # "Royal Museum"...) here, but they are not real places and misled guests.
     else:
-        seed = int(abs(latitude * 1000) + abs(longitude * 1000))
-        adjectives = ["Scenic", "Historic", "Central", "Popular", "Famous", "Golden", "Royal", "Sunset"]
-        nouns = ["Park", "Marketplace", "View Point", "Lake Promenade", "Museum", "Heritage Site", "Metro Station", "Shopping Plaza"]
-        
-        import random
-        r = random.Random(seed)
-        
         places = []
-        for i in range(5):
-            if not adjectives or not nouns:
-                break
-            adj = r.choice(adjectives)
-            noun = r.choice(nouns)
-            adjectives.remove(adj)
-            nouns.remove(noun)
-            places.append(f"{adj} {noun}")
-            
+
     return {"latitude": latitude, "longitude": longitude, "places": places}
 
 @router.get("/{property_id}")
