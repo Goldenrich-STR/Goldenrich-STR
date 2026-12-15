@@ -191,21 +191,16 @@ class _LandingScreenState extends State<LandingScreen> {
 
   // A Christmas offer gets its own festive first slide, worded from the live offer (same as the website).
   List<_HeroSlide> get _heroSlides {
-    final campaign = _xmasCampaign;
-    if (campaign == null || !isChristmasSeason()) return _fallbackHeroSlides;
-    String day(dynamic value) {
-      final date = DateTime.tryParse('$value');
-      return date == null ? '$value' : DateFormat('d MMM yyyy').format(date);
-    }
+    // Fully built into the app for all of December; nothing here comes from the admin panel.
+    if (!isChristmasSeason()) return _fallbackHeroSlides;
 
     return [
       _HeroSlide(
         image: 'assets/images/hero/christmas-fireside.jpg',
         tag: '',
-        titlePrefix: '${campaign['name']} - ${campaign['discount_percent']}% Off',
+        titlePrefix: 'Christmas Stays for the Whole Family',
         titleHighlight: '',
-        subtitle:
-            'Celebrate Christmas with family at a cosy stay. Offer valid ${day(campaign['start_date'])} – ${day(campaign['end_date'])}.',
+        subtitle: 'Celebrate Christmas with family at a cosy stay.',
         badge: '',
         category: null,
       ),
@@ -220,7 +215,7 @@ class _LandingScreenState extends State<LandingScreen> {
       final rows = response.data is List ? response.data as List : const [];
       final campaign = selectCampaignOffer(rows);
       if (!mounted || campaign == null) return;
-      if (isChristmasSeason() && isChristmasCampaign(campaign)) {
+      if (isChristmasSeason()) {
         setState(() {
           _xmasCampaign = campaign;
           _activeHeroIndex = 0;
@@ -374,7 +369,7 @@ class _LandingScreenState extends State<LandingScreen> {
     _heroTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (!_heroPageController.hasClients || _heroSlides.length <= 1) return;
       _heroElapsedMs += 500;
-      final wait = (_xmasCampaign != null && _activeHeroIndex == 0) ? 14000 : 4000;
+      final wait = (isChristmasSeason() && _activeHeroIndex == 0) ? 14000 : 4000;
       if (_heroElapsedMs < wait) return;
       _heroElapsedMs = 0;
       final nextIndex = (_activeHeroIndex + 1) % _heroSlides.length;
@@ -2109,8 +2104,10 @@ class _LandingScreenState extends State<LandingScreen> {
           ]),
           const Divider(height: 1, color: Color(0xFFEDEDED)),
           group('CONTACT US', [
-            link('Call Us: +91 8104 954 254', () {}),
-            link('support@x-space360.in', () {}),
+            link('Call Us: +91 9225586010',
+                () => launchUrl(Uri.parse('tel:+919225586010'))),
+            link('customer.support@x-space360.in',
+                () => launchUrl(Uri.parse('mailto:customer.support@x-space360.in'))),
           ]),
           const Divider(height: 1, color: Color(0xFFEDEDED)),
           const SizedBox(height: 18),
@@ -3543,7 +3540,7 @@ class _LandingScreenState extends State<LandingScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            'Call Us: +91 8104 954 254',
+            'Call Us: +91 9225586010',
             style: GoogleFonts.inter(
               color: Colors.white,
               fontWeight: FontWeight.w600,

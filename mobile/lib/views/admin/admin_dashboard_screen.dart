@@ -1915,7 +1915,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     Expanded(
                       child: _buildCmsFieldWithController(
                         label: 'CONTACT EMAIL',
-                        hint: 'e.g. support@x-space360.com',
+                        hint: 'e.g. customer.support@x-space360.in',
                         controller: _footerEmailCtrl,
                       ),
                     ),

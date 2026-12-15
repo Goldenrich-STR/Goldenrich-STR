@@ -1,7 +1,7 @@
 /** Canonical URLs approved in the SEO URL sheet. */
 const CANONICAL_SEO_ROUTE_MAP = {
-  '/property/residential-bungalows': { category: 'residential', property_type: 'villa', title: 'Bungalows for Rent', h1: 'Bungalows for Rent' },
-  '/property/residential/bungalows': { category: 'residential', property_type: 'villa', title: 'Bungalows for Rent', h1: 'Bungalows for Rent' },
+  '/property/residential-bungalows': { category: 'residential', property_type: 'bungalow', title: 'Bungalows for Rent', h1: 'Bungalows for Rent' },
+  '/property/residential/bungalows': { category: 'residential', property_type: 'bungalow', title: 'Bungalows for Rent', h1: 'Bungalows for Rent' },
   '/property/residential/homestays': { category: 'residential', property_type: 'not:villa,farmhouse', title: 'Homestays for Rent', h1: 'Homestays for Rent' },
   '/property/residential/private-house': { category: 'residential', property_type: 'independent_house', title: 'Private Houses for Rent', h1: 'Private Houses' },
   '/property/coworking-desk': { category: 'commercial', property_type: 'co_working', title: 'Coworking Desks', h1: 'Coworking Desks' },
@@ -294,10 +294,10 @@ export const SEO_ROUTE_MAP = {
     h1: 'Coworking Spaces in Nashik'
   },
   '/property/private-offices': {
-    category: 'commercial', city: 'Nashik',
-    title: 'Private Offices for Rent in Nashik',
-    description: 'Find private offices in Nashik for focused work, teams, startups and businesses looking for flexible workspace solutions.',
-    h1: 'Private Offices in Nashik'
+    category: 'commercial', property_type: 'private_office',
+    title: 'Private Offices for Rent',
+    description: 'Find private offices for focused work, teams, startups and businesses looking for flexible workspace solutions.',
+    h1: 'Private Offices'
   },
   '/property/private-offices-in-nashik': {
     category: 'commercial', city: 'Nashik',
@@ -306,10 +306,10 @@ export const SEO_ROUTE_MAP = {
     h1: 'Private Offices in Nashik'
   },
   '/property/meeting-rooms': {
-    category: 'commercial', city: 'Nashik',
-    title: 'Meeting Rooms in Nashik for Business Meetings',
-    description: 'Find professional meeting rooms in Nashik for client meetings, interviews, workshops and team discussions.',
-    h1: 'Meeting Rooms in Nashik'
+    category: 'commercial', property_type: 'meeting_room',
+    title: 'Meeting Rooms for Business Meetings',
+    description: 'Find professional meeting rooms for client meetings, interviews, workshops and team discussions.',
+    h1: 'Meeting Rooms'
   },
   '/property/meeting-rooms-in-nashik': {
     category: 'commercial', city: 'Nashik',
@@ -498,6 +498,21 @@ export const getSeoUrlForFilters = (filters = {}) => {
   const propType = (filters.property_type || '').toLowerCase();
   const minPrice = String(filters.min_price || '');
 
+  // Each residential type in the "Property Types" menu opens its own page. (Before this, Villas matched
+  // the first map entry with the same filter, which was the Bungalows page, and Studios/Bungalows fell
+  // through to the generic residential page.)
+  if (category === 'residential' && !city && !minPrice) {
+    const OWN_PAGE = {
+      villa: '/property/villas',
+      bungalow: '/property/residential-bungalows',
+      apartment: '/property/residential/apartment',
+      studio: '/property/residential/studio',
+      independent_house: '/property/residential/private-house',
+      farmhouse: '/property/residential/farmhouse',
+    };
+    if (OWN_PAGE[propType]) return OWN_PAGE[propType];
+  }
+
   // 1. Check exact map
   for (const [route, preset] of Object.entries(SEO_ROUTE_MAP)) {
     if (
@@ -512,19 +527,22 @@ export const getSeoUrlForFilters = (filters = {}) => {
 
   const citySlug = city ? city.toLowerCase().replace(/[^a-z0-9]+/g, '-') : '';
 
-  // 2. Dynamic Clean URLs
-  if (category === 'residential') {
+  // 2. Clean URLs, only where the page can read the filter back correctly.
+  if (category === 'residential' && !minPrice) {
     if (propType === 'villa') return citySlug ? `/property/villas-in-${citySlug}` : `/property/villas`;
     if (propType === 'apartment') return citySlug ? `/property/residential/apartment-in-${citySlug}` : `/property/residential/apartment`;
     if (propType === 'farmhouse') return citySlug ? `/property/residential/farmhouse-in-${citySlug}` : `/property/residential/farmhouse`;
-    if (citySlug) return `/property/residential/homestay-in-${citySlug}`;
-    return `/property/residential`;
+    if (!propType && citySlug) return `/property/residential/homestay-in-${citySlug}`;
+    if (!propType) return `/property/residential`;
   }
 
-  if (citySlug) {
-    if (propType === 'villa') return `/property/villas-in-${citySlug}`;
-    return `/property/residential/homestay-in-${citySlug}`;
-  }
-
-  return '/guest/browse';
+  // 3. Everything else (studio, commercial or event types in a city, ...) keeps ALL of its filters in the
+  //    URL, so the page opens exactly what was clicked instead of a wider or different list.
+  const qs = new URLSearchParams();
+  if (category) qs.set('category', category);
+  if (propType) qs.set('property_type', propType);
+  if (city) qs.set('city', city);
+  if (minPrice) qs.set('min_price', minPrice);
+  const query = qs.toString();
+  return query ? `/guest/browse?${query}` : '/guest/browse';
 };

@@ -138,5 +138,12 @@
   }
   .landing-campaign-strip-dates > span { font-size: 10px; align-self: center; }
   .landing-campaign-strip-explore svg { width: 22px; height: 22px; }
-  .campaign-offer-hero-content.has-campaign-offer { padding-bottom: 120px; }
+}
+
+/* Phones: the ticket sits in normal flow under the search pill instead of floating over the hero. */
+.campaign-strip-inline .landing-campaign-offer-slot {
+  position: static;
+  transform: none;
+  width: 100%;
+  max-width: none;
 }

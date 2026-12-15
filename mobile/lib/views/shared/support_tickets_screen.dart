@@ -1028,8 +1028,9 @@ class _ContactUsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final email = _cardValue('email_support', 'support@x-space360.com');
-    final phone = _cardValue('call_support', '+91 8484826247');
+    // Fixed official details, so the app matches the website whatever the CMS card says.
+    const email = 'customer.support@x-space360.in';
+    const phone = '+91 9225586010';
     final hours = _hoursValue();
 
     return Container(

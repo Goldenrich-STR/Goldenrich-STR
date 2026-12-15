@@ -335,7 +335,7 @@ class PropertyModel {
       basePricePerNight: (json['base_price_per_night'] as num?)?.toDouble(),
       nearbyPlaces: (json['nearby_places'] as List? ?? [])
           .map((e) => e is Map ? (e['name'] ?? '').toString() : e.toString())
-          .where((e) => e.trim().isNotEmpty)
+          .where((e) => e.trim().isNotEmpty && !isGeneratedPlaceName(e))
           .toList(),
       locationUnlocked: json['location_unlocked'] == true,
       hostPhone: json['host'] is Map && (json['host']['phone'] ?? '').toString().isNotEmpty
@@ -440,3 +440,10 @@ class PropertyModel {
     };
   }
 }
+
+/// Old listings saved made-up landmarks ("Historic Metro Station", "Royal Museum"...).
+/// They are not real, so they are never shown.
+bool isGeneratedPlaceName(String name) => RegExp(
+        r'^(Scenic|Historic|Central|Popular|Famous|Golden|Royal|Sunset) (Park|Marketplace|View Point|Lake Promenade|Museum|Heritage Site|Metro Station|Shopping Plaza)$',
+        caseSensitive: false)
+    .hasMatch(name.trim());

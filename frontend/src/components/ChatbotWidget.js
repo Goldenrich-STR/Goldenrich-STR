@@ -107,7 +107,7 @@ const FLOWS = {
     ]
   },
   guest_workspace_discounts: {
-    message: "### **Workspace Long-term Discounts**\n* **Weekly Stays**: Save **10-15%** on booking co-working desks or private cabins for 7+ consecutive days.\n* **Monthly Stays**: Save up to **30%** on bookings of 30+ days.\n* **Corporate Rates**: Contact [customer.support@x-space360.com](mailto:customer.support@x-space360.com) for special bulk discounts for teams.",
+    message: "### **Workspace Long-term Discounts**\n* **Weekly Stays**: Save **10-15%** on booking co-working desks or private cabins for 7+ consecutive days.\n* **Monthly Stays**: Save up to **30%** on bookings of 30+ days.\n* **Corporate Rates**: Contact [customer.support@x-space360.in](mailto:customer.support@x-space360.in) for special bulk discounts for teams.",
     options: [
       { label: "Rules for Events & Shoots", next: "guest_event_rules" },
       { label: "Back to Guest Menu", next: "guest_main" }
@@ -239,7 +239,7 @@ const FLOWS = {
 
   // ==================== SUPPORT FLOW ====================
   support: {
-    message: "### **Contact X-Space360 Helpdesk**\nIf you need direct escalation or phone assistance, contact our support team:\n\n* **Helpline**: [+91 9225586010](tel:+919225586010) (9 AM - 7 PM)\n* **Email Support**: [customer.support@x-space360.com](mailto:customer.support@x-space360.com)\n* **Grievance Desk**: Email to [customer.support@x-space360.com](mailto:customer.support@x-space360.com) with booking ID.",
+    message: "### **Contact X-Space360 Helpdesk**\nIf you need direct escalation or phone assistance, contact our support team:\n\n* **Helpline**: [+91 9225586010](tel:+919225586010) (9 AM - 7 PM)\n* **Email Support**: [customer.support@x-space360.in](mailto:customer.support@x-space360.in)\n* **Grievance Desk**: Email to [customer.support@x-space360.in](mailto:customer.support@x-space360.in) with booking ID.",
     options: [
       { label: "Main Menu", next: "main" }
     ]
@@ -532,7 +532,7 @@ const INFO = [
   { id: 'info-languages', label: 'Languages', words: ['language', 'languages', 'hindi', 'marathi', 'english', 'change language'], link: null,
     text: "The site is available in **English, Hindi and Marathi**. Use the language selector in the top bar to switch. Your choice is remembered on this device." },
   { id: 'info-support-center', label: 'Help Center and support tickets', words: ['help center', 'support page', 'raise ticket', 'support ticket', 'complaint ticket', 'ticket status', 'faq', 'faqs', 'contact form'], link: { label: 'Open the Help Center', href: '/support' },
-    text: "The **Help Center** has common questions for guests and hosts, and a form to raise a **support ticket**. For urgent help call **+91 9225586010** (9 AM to 7 PM) or write to **customer.support@x-space360.com** with your booking ID." },
+    text: "The **Help Center** has common questions for guests and hosts, and a form to raise a **support ticket**. For urgent help call **+91 9225586010** (9 AM to 7 PM) or write to **customer.support@x-space360.in** with your booking ID." },
   { id: 'info-payments', label: 'How payment works', words: ['how to pay', 'payment methods', 'payment mode', 'upi', 'credit card', 'debit card', 'net banking', 'netbanking', 'payment gateway', 'pay online', 'payment failed', 'payment fails', 'payment fail', 'payment pending', 'money debited', 'amount deducted', 'payment not working'], link: null,
     text: "Payments are taken online through **Razorpay**: UPI, credit and debit cards and net banking. We never store card numbers, UPI PINs or CVV. Standard properties are charged after the host approves your request; **Instant Booking** properties are charged right away and confirmed immediately. If a payment fails or stays pending, check My Bookings first and contact support with the booking ID if the money was debited." },
   { id: 'info-hourly', label: 'Single-day and hourly bookings', words: ['hourly', 'per hour', 'day use', 'one day booking', 'single day', 'same day booking', 'meeting room booking'], link: null,

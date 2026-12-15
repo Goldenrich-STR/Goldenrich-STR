@@ -340,7 +340,12 @@ class _SupportCenterScreenState extends State<SupportCenterScreen> {
               final cardId = card['id']?.toString() ?? '';
               return InkWell(
                 onTap: () async {
-                  final actionValue = card['action_value']?.toString() ?? '';
+                  // The official contact details are fixed, so the app always matches the website.
+                  final actionValue = cardId == 'email_support'
+                      ? 'customer.support@x-space360.in'
+                      : cardId == 'call_support'
+                          ? '+91 9225586010'
+                          : card['action_value']?.toString() ?? '';
                   if (cardId == 'live_chat') {
                     showAssistantSheet(context);
                     return;

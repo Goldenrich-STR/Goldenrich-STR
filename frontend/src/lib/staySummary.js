@@ -1,3 +1,4 @@
+import { realNearbyPlaces } from './nearbyPlaces';
 /**
  * "Explore Your Stay": a plain-language summary of a property, written from the
  * details the host entered (nothing is invented). Used under the FAQs on the
@@ -85,7 +86,7 @@ export const buildStaySummary = (property, { amenityLabel = (a) => a, typeLabel 
     ],
   });
 
-  const nearby = (property.nearby_places || []).map(clean).filter(Boolean);
+  const nearby = realNearbyPlaces(property.nearby_places).map(clean).filter(Boolean);
   if (nearby.length) sections.push({ title: 'Nearby', lines: nearby });
 
   return { intro, sections };

@@ -1410,7 +1410,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           queryParameters: {'latitude': _latitude, 'longitude': _longitude});
       final places = response.data['places'] as List?;
       if (mounted && places != null) {
-        _nearbyPlaces = places.map((p) => '$p').toList();
+        _nearbyPlaces = places.map((p) => '$p').where((p) => !isGeneratedPlaceName(p)).toList();
       }
     } catch (_) {
       // Nearby places are optional.
@@ -1869,6 +1869,9 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       final price = double.tryParse(u.price.text.trim());
       if (price == null || price <= 0) {
         return 'Enter a price for "${u.name.text.trim()}".';
+      }
+      if (u.images.isEmpty) {
+        return 'Add at least 1 photo for "${u.name.text.trim()}" under Room photos.';
       }
     }
     return null;
@@ -3960,18 +3963,31 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     return keys;
   }
 
-  /// Picks photos for one class and uploads them straight away (same endpoint the website uses).
-  Future<void> _pickClassPhotos(String cls) async {
-    final existing = List<String>.from(_classPhotos(cls));
+  /// Classes whose rooms each carry their own photos ("Different photos for each room").
+  final Set<String> _splitClasses = <String>{};
+
+  bool _isSplitClass(String cls) {
+    if (_splitClasses.contains(cls)) return true;
+    final group = _units.where((u) => _classOf(u) == cls).toList();
+    if (group.length < 2) return false;
+    final first = group.first.images.join('|');
+    return group.any((u) => u.images.join('|') != first);
+  }
+
+  /// Picks photos and uploads them straight away (same endpoint the website uses).
+  /// With [unit] the photos go to that one room, otherwise to the whole class.
+  Future<void> _pickClassPhotos(String cls, {_UnitDraft? unit}) async {
+    final key = unit == null ? cls : 'unit:${unit.unitId}';
+    final existing = List<String>.from(unit?.images ?? _classPhotos(cls));
     final room = 10 - existing.length;
     if (room <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Each class can have up to 10 photos')));
+          const SnackBar(content: Text('You can add up to 10 photos here')));
       return;
     }
     final picked = await ImagePicker().pickMultiImage(imageQuality: 85);
     if (picked.isEmpty) return;
-    setState(() => _unitPhotoBusy = cls);
+    setState(() => _unitPhotoBusy = key);
     try {
       for (final file in picked.take(room)) {
         final form = FormData.fromMap({
@@ -3984,7 +4000,13 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           existing.add(url);
         }
       }
-      _setClassPhotos(cls, existing);
+      if (unit != null) {
+        unit.images
+          ..clear()
+          ..addAll(existing);
+      } else {
+        _setClassPhotos(cls, existing);
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -3994,110 +4016,176 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     if (mounted) setState(() => _unitPhotoBusy = '');
   }
 
-  /// "Room photos": one block per class, shared by every room of that class.
+  /// Thumbnails with a remove button, plus an add tile.
+  Widget _photoStrip(List<String> photos, String busyKey, VoidCallback onAdd,
+      void Function(int) onRemove) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (var i = 0; i < photos.length; i++)
+          Stack(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  AppConfig.resolveImageUrl(photos[i]),
+                  width: 66,
+                  height: 66,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                      width: 66, height: 66, color: Colors.grey.shade200),
+                ),
+              ),
+              Positioned(
+                top: 2,
+                right: 2,
+                child: GestureDetector(
+                  onTap: () => setState(() => onRemove(i)),
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(
+                        color: Colors.white, shape: BoxShape.circle),
+                    child: Icon(Icons.close, size: 12, color: Colors.red.shade700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        GestureDetector(
+          onTap: _unitPhotoBusy == busyKey ? null : onAdd,
+          child: Container(
+            width: 66,
+            height: 66,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: photos.isEmpty ? Colors.red.shade300 : AppTheme.border),
+              color: const Color(0xFFF7F7F7),
+            ),
+            child: _unitPhotoBusy == busyKey
+                ? const Center(
+                    child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2)))
+                : const Icon(Icons.add_a_photo_outlined,
+                    color: AppTheme.charcoalLight),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// "Room photos": every room needs photos. Rooms of one class can share one
+  /// set, or each room can have its own (a cottage with a different bed or view).
   Widget _buildClassPhotos() {
+    String cap(String c) => '${c[0].toUpperCase()}${c.substring(1)}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 16),
-        const Text('Room photos',
+        const Text('Room photos (required)',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         const Text(
-            'Add photos once for each class. Every room of that class shows the same photos, so Deluxe photos appear on all your Deluxe rooms.',
+            'Every room needs at least 1 photo. Rooms of the same class can share photos, or choose "Different photos for each room" if they look different.',
             style: TextStyle(fontSize: 12, color: AppTheme.charcoalLight)),
         const SizedBox(height: 10),
         for (final cls in _unitClassKeys())
-          Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                    '${cls[0].toUpperCase()}${cls.substring(1)} · ${_units.where((u) => _classOf(u) == cls).length} room(s)',
-                    style: const TextStyle(
-                        fontSize: 13.5, fontWeight: FontWeight.w700)),
-                Text(
-                    _units
-                        .where((u) => _classOf(u) == cls)
-                        .map((u) => u.name.text.trim().isEmpty ? 'Unnamed' : u.name.text.trim())
-                        .join(', '),
-                    style: const TextStyle(
-                        fontSize: 11, color: AppTheme.charcoalLight)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (var i = 0; i < _classPhotos(cls).length; i++)
-                      Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.network(
-                              AppConfig.resolveImageUrl(_classPhotos(cls)[i]),
-                              width: 66,
-                              height: 66,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
-                                  width: 66,
-                                  height: 66,
-                                  color: Colors.grey.shade200),
-                            ),
-                          ),
-                          Positioned(
-                            top: 2,
-                            right: 2,
-                            child: GestureDetector(
-                              onTap: () => setState(() {
-                                final next = List<String>.from(_classPhotos(cls))
-                                  ..removeAt(i);
-                                _setClassPhotos(cls, next);
-                              }),
-                              child: Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: const BoxDecoration(
-                                    color: Colors.white, shape: BoxShape.circle),
-                                child: Icon(Icons.close,
-                                    size: 12, color: Colors.red.shade700),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    GestureDetector(
-                      onTap: _unitPhotoBusy == cls
-                          ? null
-                          : () => _pickClassPhotos(cls),
-                      child: Container(
-                        width: 66,
-                        height: 66,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppTheme.border),
-                          color: const Color(0xFFF7F7F7),
+          Builder(builder: (context) {
+            final group = _units.where((u) => _classOf(u) == cls).toList();
+            final split = group.length > 1 && _isSplitClass(cls);
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${cap(cls)} · ${group.length} room(s)',
+                      style: const TextStyle(
+                          fontSize: 13.5, fontWeight: FontWeight.w700)),
+                  if (group.length > 1) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Same photos for all rooms'),
+                          selected: !split,
+                          onSelected: (_) => setState(() {
+                            _splitClasses.remove(cls);
+                            final keep = List<String>.from(group.first.images);
+                            _setClassPhotos(cls, keep);
+                          }),
                         ),
-                        child: _unitPhotoBusy == cls
-                            ? const Center(
-                                child: SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2)))
-                            : const Icon(Icons.add_a_photo_outlined,
-                                color: AppTheme.charcoalLight),
-                      ),
+                        ChoiceChip(
+                          label: const Text('Different photos for each room'),
+                          selected: split,
+                          onSelected: (_) => setState(() => _splitClasses.add(cls)),
+                        ),
+                      ],
                     ),
                   ],
-                ),
-              ],
-            ),
-          ),
+                  const SizedBox(height: 8),
+                  if (!split) ...[
+                    Text(
+                        group
+                            .map((u) => u.name.text.trim().isEmpty ? 'Unnamed' : u.name.text.trim())
+                            .join(', '),
+                        style: const TextStyle(
+                            fontSize: 11, color: AppTheme.charcoalLight)),
+                    const SizedBox(height: 8),
+                    _photoStrip(
+                      _classPhotos(cls),
+                      cls,
+                      () => _pickClassPhotos(cls),
+                      (i) {
+                        final next = List<String>.from(_classPhotos(cls))..removeAt(i);
+                        _setClassPhotos(cls, next);
+                      },
+                    ),
+                    if (_classPhotos(cls).isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text('Add at least 1 photo',
+                            style: TextStyle(fontSize: 11, color: Colors.red.shade700)),
+                      ),
+                  ] else
+                    for (final u in group)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                                u.name.text.trim().isEmpty ? 'Unnamed room' : u.name.text.trim(),
+                                style: const TextStyle(
+                                    fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 6),
+                            _photoStrip(
+                              u.images,
+                              'unit:${u.unitId}',
+                              () => _pickClassPhotos(cls, unit: u),
+                              (i) => u.images.removeAt(i),
+                            ),
+                            if (u.images.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text('Add at least 1 photo for this room',
+                                    style: TextStyle(
+                                        fontSize: 11, color: Colors.red.shade700)),
+                              ),
+                          ],
+                        ),
+                      ),
+                ],
+              ),
+            );
+          }),
       ],
     );
   }

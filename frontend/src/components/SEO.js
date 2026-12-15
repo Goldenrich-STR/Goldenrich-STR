@@ -15,7 +15,7 @@ const DEFAULT_LOCAL_BUSINESS_SCHEMA = {
   "name": "X-Space360 Head Office",
   "image": "https://x-space360.in/favicon_rich.jpg",
   "telephone": "+919225586010",
-  "email": "support@x-space360.in",
+  "email": "customer.support@x-space360.in",
   "url": "https://x-space360.in",
   "address": {
     "@type": "PostalAddress",
