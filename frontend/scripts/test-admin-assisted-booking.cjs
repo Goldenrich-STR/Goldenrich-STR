@@ -10,7 +10,8 @@ async function fill(el,value){await act(async()=>{Object.getOwnPropertyDescripto
  const inputs=document.querySelectorAll('input');await fill(inputs[0],' Customer Name ');await fill(inputs[1],'+919876543210');await fill(inputs[2],'customer@example.com');
  await act(async()=>document.querySelector('form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));
  assert.deepEqual(submitted,{full_name:'Customer Name',phone:'+919876543210',email:'customer@example.com'});
- await act(async()=>root.render(React.createElement(Dialog,{busy:true,error:'Contact conflict',onCancel:()=>{},onSubmit:()=>{}})));assert(document.querySelector('button[type=submit]').disabled);assert(document.body.textContent.includes('Contact conflict'));
+ await act(async()=>root.render(React.createElement(Dialog,{busy:true,error:'Contact conflict',onCancel:()=>{},onSubmit:()=>{}})));assert(document.querySelector('button[type=submit]').disabled);assert(document.querySelector('[role="status"]'));assert(!document.body.textContent.includes('Contact conflict'));
+ await act(async()=>root.render(React.createElement(Dialog,{busy:false,error:'Contact conflict',onCancel:()=>{},onSubmit:()=>{}})));assert(document.body.textContent.includes('Contact conflict'));
  await act(async()=>root.unmount());
  // Execute the actual property-page booking action with controlled dependencies.
  const source=fs.readFileSync(path.resolve(__dirname,'../src/pages/PropertyDetail.js'),'utf8');
