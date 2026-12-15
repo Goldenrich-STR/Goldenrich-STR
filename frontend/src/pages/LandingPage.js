@@ -2958,6 +2958,7 @@ const LandingPage = () => {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [activeExploreTab, setActiveExploreTab] = useState(EXPLORE_MENU_TABS[0]?.key || 'nashik');
   const [exploreData, setExploreData] = useState(null);
+  const [exploreMoreOpen, setExploreMoreOpen] = useState(false);
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -3929,27 +3930,58 @@ const LandingPage = () => {
                   onMouseEnter={openExploreMenu}
                   onMouseLeave={closeExploreMenuWithDelay}
                 >
-                  <div className="flex flex-wrap items-center gap-x-9 gap-y-3 border-b border-gray-200 px-3 pb-4">
-                    {exploreTabs.map((tab) => (
+                  {(() => {
+                    // One neat row: the first few cities, then "More" for the rest, then Places & Attractions.
+                    const MAX_INLINE_TABS = 6;
+                    const placesTab = exploreTabs.find((tab) => tab.key === 'places');
+                    const cityTabs = exploreTabs.filter((tab) => tab.key !== 'places');
+                    const inlineTabs = cityTabs.slice(0, MAX_INLINE_TABS);
+                    const moreTabs = cityTabs.slice(MAX_INLINE_TABS);
+                    const activeInMore = moreTabs.some((tab) => tab.key === activeExploreMenu?.key);
+                    const tabClass = (isActive) => `relative whitespace-nowrap pb-3 text-[15px] font-medium transition-colors duration-200 ${isActive ? 'text-terracotta font-semibold' : 'text-gray-500 hover:text-terracotta'}`;
+                    const renderTab = (tab) => (
                       <button
                         key={tab.key}
                         type="button"
                         onMouseEnter={() => setActiveExploreTab(tab.key)}
-                        onClick={() => {
-                          openExploreMenu();
-                          setActiveExploreTab(tab.key);
-                        }}
-                        className={`relative whitespace-nowrap text-[15px] font-medium transition-colors duration-200 ${
-                          activeExploreMenu?.key === tab.key ? 'text-terracotta font-semibold' : 'text-gray-500 hover:text-terracotta'
-                        }`}
+                        onClick={() => { openExploreMenu(); setActiveExploreTab(tab.key); }}
+                        className={tabClass(activeExploreMenu?.key === tab.key)}
                       >
                         {tab.label}
-                        {activeExploreMenu?.key === tab.key && (
-                          <span className="absolute left-0 right-0 -bottom-[8px] h-[2px] bg-terracotta rounded-full" />
-                        )}
+                        {activeExploreMenu?.key === tab.key && <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-terracotta" />}
                       </button>
-                    ))}
-                  </div>
+                    );
+                    return (
+                      <div className="border-b border-gray-200 px-3">
+                        <div className="flex items-center justify-between gap-6">
+                          {inlineTabs.map(renderTab)}
+                          {moreTabs.length > 0 && (
+                            <button type="button" onClick={() => setExploreMoreOpen((open) => !open)} className={`${tabClass(activeInMore || exploreMoreOpen)} inline-flex items-center gap-1`}>
+                              More
+                              <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${exploreMoreOpen || activeInMore ? 'rotate-180' : ''}`} />
+                              {activeInMore && <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-terracotta" />}
+                            </button>
+                          )}
+                          {placesTab && renderTab(placesTab)}
+                        </div>
+                        {moreTabs.length > 0 && (exploreMoreOpen || activeInMore) && (
+                          <div className="flex flex-wrap gap-2 pb-4 pt-1">
+                            {moreTabs.map((tab) => (
+                              <button
+                                key={tab.key}
+                                type="button"
+                                onMouseEnter={() => setActiveExploreTab(tab.key)}
+                                onClick={() => { openExploreMenu(); setActiveExploreTab(tab.key); }}
+                                className={`rounded-full border px-4 py-1.5 text-[13px] font-medium transition-colors ${activeExploreMenu?.key === tab.key ? 'border-terracotta bg-terracotta/10 text-terracotta' : 'border-gray-200 text-gray-600 hover:border-terracotta hover:text-terracotta'}`}
+                              >
+                                {tab.label.replace(/ Stays$/, '')}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   <div className="grid gap-0 pt-5" style={{ gridTemplateColumns: `repeat(${Math.max(3, activeExploreMenu?.columns?.length || 3)}, minmax(0, 1fr))` }}>
                     {activeExploreMenu?.columns?.map((column, columnIndex) => (
