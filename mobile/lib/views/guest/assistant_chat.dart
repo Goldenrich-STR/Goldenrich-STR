@@ -142,7 +142,7 @@ const Map<String, _Flow> _flows = {
     ],
   ),
   'guest_workspace_discounts': _Flow(
-    '**Workspace Long-term Discounts**\n- **Weekly Stays**: Save **10-15%** on booking co-working desks or private cabins for 7+ consecutive days.\n- **Monthly Stays**: Save up to **30%** on bookings of 30+ days.\n- **Corporate Rates**: Contact customer.support@x-space360.com for special bulk discounts for teams.',
+    '**Workspace Long-term Discounts**\n- **Weekly Stays**: Save **10-15%** on booking co-working desks or private cabins for 7+ consecutive days.\n- **Monthly Stays**: Save up to **30%** on bookings of 30+ days.\n- **Corporate Rates**: Contact customer.support@x-space360.in for special bulk discounts for teams.',
     [
       ['Rules for Events & Shoots', 'guest_event_rules'],
       ['Back to Guest Menu', 'guest_main'],
@@ -270,7 +270,7 @@ const Map<String, _Flow> _flows = {
     ],
   ),
   'support': _Flow(
-    '**Contact X-Space360 Helpdesk**\nIf you need direct escalation or phone assistance, contact our support team:\n\n- **Helpline**: +91 9225586010 (9 AM - 7 PM)\n- **Email Support**: customer.support@x-space360.com\n- **Grievance Desk**: Email customer.support@x-space360.com with your booking ID.',
+    '**Contact X-Space360 Helpdesk**\nIf you need direct escalation or phone assistance, contact our support team:\n\n- **Helpline**: +91 9225586010 (9 AM - 7 PM)\n- **Email Support**: customer.support@x-space360.in\n- **Grievance Desk**: Email customer.support@x-space360.in with your booking ID.',
     [
       ['Main Menu', 'main'],
     ],

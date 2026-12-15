@@ -2104,8 +2104,10 @@ class _LandingScreenState extends State<LandingScreen> {
           ]),
           const Divider(height: 1, color: Color(0xFFEDEDED)),
           group('CONTACT US', [
-            link('Call Us: +91 8104 954 254', () {}),
-            link('support@x-space360.in', () {}),
+            link('Call Us: +91 9225586010',
+                () => launchUrl(Uri.parse('tel:+919225586010'))),
+            link('customer.support@x-space360.in',
+                () => launchUrl(Uri.parse('mailto:customer.support@x-space360.in'))),
           ]),
           const Divider(height: 1, color: Color(0xFFEDEDED)),
           const SizedBox(height: 18),
@@ -3538,7 +3540,7 @@ class _LandingScreenState extends State<LandingScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            'Call Us: +91 8104 954 254',
+            'Call Us: +91 9225586010',
             style: GoogleFonts.inter(
               color: Colors.white,
               fontWeight: FontWeight.w600,

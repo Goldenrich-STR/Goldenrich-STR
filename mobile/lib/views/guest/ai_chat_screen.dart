@@ -158,7 +158,7 @@ class _AIChatScreenState extends State<AIChatScreen> {
     ),
     'guest_workspace_discounts': _ChatFlow(
       message:
-          'Workspace Long-term Discounts\n\nWeekly Desks: Save 10-15% on 7+ day bookings.\n\nMonthly Rates: Save up to 30% on 30+ day bookings.\n\nCorporate Rates: Contact customer.support@x-space360.com for bulk team discounts.',
+          'Workspace Long-term Discounts\n\nWeekly Desks: Save 10-15% on 7+ day bookings.\n\nMonthly Rates: Save up to 30% on 30+ day bookings.\n\nCorporate Rates: Contact customer.support@x-space360.in for bulk team discounts.',
       options: [
         _ChatOption(
           label: 'Rules for Events & Shoots',
@@ -470,7 +470,7 @@ class _AIChatScreenState extends State<AIChatScreen> {
     ),
     'support': _ChatFlow(
       message:
-          'Contact X-Space360 Helpdesk\n\nHelpline: +91 8484826247\nSupport Hours: 9 AM - 7 PM\nEmail Support: customer.support@x-space360.com\nGrievance Desk: customer.support@x-space360.com',
+          'Contact X-Space360 Helpdesk\n\nHelpline: +91 9225586010\nSupport Hours: 9 AM - 7 PM\nEmail Support: customer.support@x-space360.in\nGrievance Desk: customer.support@x-space360.in',
       options: [
         _ChatOption(
           label: 'Main Menu',

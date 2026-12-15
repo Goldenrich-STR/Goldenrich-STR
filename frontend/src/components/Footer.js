@@ -32,7 +32,7 @@ const FooterGroup = ({ title, children, className = '' }) => {
 const DEFAULT_FOOTER_DATA = {
   brand_description: 'Redefining short-term rentals and spaces in India through technology, curation, and verified service.',
   location: 'Nashik, Maharashtra',
-  email: 'support@x-space360.com',
+  email: 'customer.support@x-space360.in',
   phone: '+91 9225586010',
   facebook_link: 'https://www.facebook.com/share/1H3z56BJu4/',
   linkedin_link: 'https://www.linkedin.com/company/139624194/',
@@ -212,9 +212,9 @@ export default function Footer({ cmsContent }) {
                   <MapPin className="mt-0.5 h-4 w-4 text-gray-400 shrink-0" />
                   <span>{footerData.location || 'Nashik, Maharashtra'}, India</span>
                 </div>
-                <a href={`mailto:${footerData.email || 'support@x-space360.com'}`} className="flex items-center gap-2.5 hover:text-white transition break-all">
+                <a href={`mailto:${footerData.email || 'customer.support@x-space360.in'}`} className="flex items-center gap-2.5 hover:text-white transition break-all">
                   <Mail className="h-4 w-4 text-gray-400 shrink-0" />
-                  <span>{footerData.email || 'support@x-space360.com'}</span>
+                  <span>{footerData.email || 'customer.support@x-space360.in'}</span>
                 </a>
                 <a href="tel:+919225586010" className="flex items-center gap-2.5 hover:text-white transition">
                   <Phone className="h-4 w-4 text-gray-400 shrink-0" />

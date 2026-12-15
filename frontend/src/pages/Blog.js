@@ -76,7 +76,7 @@ const DEFAULT_BLOG_POSTS = [
 const DEFAULT_FOOTER_DATA = {
   brand_description: 'Redefining short-term rentals in India through curation, technology, and superior service.',
   location: 'Nashik, Maharashtra',
-  email: 'support@x-space360.com',
+  email: 'customer.support@x-space360.in',
   phone: '+91 9225586010',
   facebook_link: 'https://facebook.com',
   instagram_link: 'https://instagram.com',

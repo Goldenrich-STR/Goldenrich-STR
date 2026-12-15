@@ -29,7 +29,7 @@ const AccountDeletionPage = () => {
       setNotice(`Request received. Reference: ${res.data?.request_id || 'created'}`);
       setForm({ full_name: '', email: '', phone: '', message: '' });
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Unable to submit deletion request. Please email customer.support@x-space360.com.'));
+      setError(getApiErrorMessage(err, 'Unable to submit deletion request. Please email customer.support@x-space360.in.'));
     } finally {
       setSubmitting(false);
     }
@@ -93,10 +93,10 @@ const AccountDeletionPage = () => {
               Email us from your registered email address with the subject Account Deletion Request. Support verifies account ownership before processing.
             </p>
             <a
-              href="mailto:customer.support@x-space360.com?subject=Account%20Deletion%20Request"
+              href="mailto:customer.support@x-space360.in?subject=Account%20Deletion%20Request"
               className="mt-5 inline-flex rounded-md bg-slate-950 px-5 py-3 text-sm font-black text-white hover:bg-slate-800"
             >
-              customer.support@x-space360.com
+              customer.support@x-space360.in
             </a>
           </section>
         </div>

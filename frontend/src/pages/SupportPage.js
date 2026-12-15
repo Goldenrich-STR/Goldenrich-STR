@@ -35,7 +35,7 @@ const DEFAULT_SUPPORT_DATA = {
       title: "Email Support",
       description: "Send us an email and we'll get back to you.",
       button_text: "Send Email",
-      action_value: "support@x-space360.com"
+      action_value: "customer.support@x-space360.in"
     },
     {
       id: "call_support",
@@ -182,7 +182,7 @@ const SupportPage = () => {
         setSupportData({
           ...DEFAULT_SUPPORT_DATA,
           ...res.data.support_content,
-          cards: (res.data.support_content.cards || DEFAULT_SUPPORT_DATA.cards).map(c => c.id === 'call_support' ? { ...c, button_text: '+91 9225586010', action_value: '+91 9225586010' } : c)
+          cards: (res.data.support_content.cards || DEFAULT_SUPPORT_DATA.cards).map(c => c.id === 'call_support' ? { ...c, button_text: '+91 9225586010', action_value: '+91 9225586010' } : c.id === 'email_support' ? { ...c, action_value: 'customer.support@x-space360.in' } : c)
         });
         if (cmsFaqs.length > 0) {
           setFaqs(cmsFaqs.map((item, index) => ({
