@@ -306,6 +306,16 @@ const _cityPoints = <String, LatLng>{
   'lonavala': LatLng(18.7546, 73.4062),
   'bhandardara': LatLng(19.5412, 73.7550),
   'goa': LatLng(15.2993, 74.1240),
+  'satara': LatLng(17.6805, 74.0183),
+  'panchgani': LatLng(17.9239, 73.8005),
+  'mahabaleshwar': LatLng(17.9237, 73.6586),
+  'kolhapur': LatLng(16.7050, 74.2433),
+  'ratnagiri': LatLng(16.9902, 73.3120),
+  'aurangabad': LatLng(19.8762, 75.3433),
+  'chhatrapati sambhajinagar': LatLng(19.8762, 75.3433),
+  'nagpur': LatLng(21.1458, 79.0882),
+  'kasara': LatLng(19.6500, 73.4700),
+  'vilholi': LatLng(19.9500, 73.9100),
 };
 
 class _MapSearchBar extends StatefulWidget {
@@ -472,7 +482,7 @@ class _MapSearchBarState extends State<_MapSearchBar> {
     final found = buildSuggestions(query, _allProperties());
     final rows = <Widget>[];
     for (final c in found.cities) {
-      final pt = _cityPoints[c.toLowerCase()];
+      final pt = _cityPoints[c.trim().toLowerCase()];
       if (pt == null) continue;
       rows.add(_row(LucideIcons.mapPin, c, 'City',
           () => _go(pt.latitude, pt.longitude, c)));
@@ -561,7 +571,7 @@ class _MapSearchBarState extends State<_MapSearchBar> {
   }
 }
 
-/// 1 / 3 / 5 / 10 / 20 km as one clean capsule.
+/// 5 / 10 / 20 / 50 / 100 km as one clean capsule.
 class _RadiusSelector extends StatelessWidget {
   final int radiusMeters;
   final ValueChanged<int> onChanged;
@@ -573,7 +583,7 @@ class _RadiusSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const options = [1000, 3000, 5000, 10000, 20000];
+    const options = [5000, 10000, 20000, 50000, 100000];
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -997,7 +1007,11 @@ class _EmptyState extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => provider.setRadius(
-              provider.radiusMeters >= 10000 ? 20000 : 10000,
+              provider.radiusMeters >= 50000
+                  ? 100000
+                  : provider.radiusMeters >= 20000
+                      ? 50000
+                      : 20000,
             ),
             child: const Text('Increase Radius'),
           ),

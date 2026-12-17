@@ -551,7 +551,11 @@ async def _build_booking_quote(
     daily_hours = _hourly_booking_duration(property_dict, payload.start_time, payload.end_time) if is_hourly else None
     booking_days = ((check_out - check_in).days + 1) if is_hourly else None
 
-    if int(payload.number_of_guests or 1) > int(property_dict.get("max_guests") or 1):
+    extra_person_allowed = (
+        property_dict.get("category") in {"residential", "commercial"}
+        and float(property_dict.get("extra_guest_price") or 0) > 0
+    )
+    if not extra_person_allowed and int(payload.number_of_guests or 1) > int(property_dict.get("max_guests") or 1):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Guest count exceeds property capacity")
 
     check_in_iso = check_in.isoformat()

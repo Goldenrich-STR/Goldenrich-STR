@@ -45,6 +45,25 @@ class PropertyUnit {
   }
 }
 
+/// Category-wise wording for the room counts the host enters:
+/// homes have bedrooms/bathrooms, offices cabins/washrooms, venues
+/// green rooms/washrooms.
+extension PropertyRoomLabels on PropertyModel {
+  String get roomsWord => isCommercial
+      ? 'Cabin'
+      : isEventVenue
+          ? 'Green room'
+          : 'Bedroom';
+  String get bathsWord => (isCommercial || isEventVenue) ? 'Washroom' : 'Bathroom';
+  String _plural(String w, int n) => n == 1 ? w : '${w}s';
+  String? get roomsText => (bedrooms ?? 0) > 0
+      ? '$bedrooms ${_plural(roomsWord, bedrooms!)}'
+      : null;
+  String? get bathsText => (bathrooms ?? 0) > 0
+      ? '$bathrooms ${_plural(bathsWord, bathrooms!)}'
+      : null;
+}
+
 class PropertyModel {
   final String propertyId;
   final String ownerId;
@@ -61,6 +80,8 @@ class PropertyModel {
   final double latitude;
   final double longitude;
   final double areaSqft;
+  final int? bedrooms;
+  final int? bathrooms;
   final double pricePerNight;
   final double? customerPricePerNight;
   final double? extraGuestPrice;
@@ -129,6 +150,8 @@ class PropertyModel {
     required this.latitude,
     required this.longitude,
     required this.areaSqft,
+    this.bedrooms,
+    this.bathrooms,
     required this.pricePerNight,
     this.customerPricePerNight,
     this.extraGuestPrice,
@@ -271,6 +294,8 @@ class PropertyModel {
       latitude: (json['latitude'] as num?)?.toDouble() ?? 0.0,
       longitude: (json['longitude'] as num?)?.toDouble() ?? 0.0,
       areaSqft: (json['area_sqft'] as num?)?.toDouble() ?? 0.0,
+      bedrooms: (json['bedrooms'] as num?)?.toInt(),
+      bathrooms: (json['bathrooms'] as num?)?.toInt(),
       pricePerNight: (json['price_per_night'] as num?)?.toDouble() ?? 0.0,
       customerPricePerNight:
           (json['customer_price_per_night'] as num?)?.toDouble() ??
@@ -406,6 +431,8 @@ class PropertyModel {
       'latitude': latitude,
       'longitude': longitude,
       'area_sqft': areaSqft,
+      'bedrooms': bedrooms,
+      'bathrooms': bathrooms,
       'price_per_night': pricePerNight,
       'customer_price_per_night': customerPricePerNight,
       'extra_guest_price': extraGuestPrice,

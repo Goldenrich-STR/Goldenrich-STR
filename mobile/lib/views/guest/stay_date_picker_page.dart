@@ -19,6 +19,9 @@ class StayDatePickerPage extends StatefulWidget {
   /// Event venue: one day is enough and both dates count (like the website).
   final bool eventDays;
 
+  /// Offices (daily rate): one tap books one day; a later date extends it.
+  final bool singleDayStart;
+
   /// What the pill counts: Night for homes, Day for spaces and venues.
   final String unitWord;
 
@@ -32,6 +35,7 @@ class StayDatePickerPage extends StatefulWidget {
     this.unitId,
     this.defaultPrice,
     this.eventDays = false,
+    this.singleDayStart = false,
     this.unitWord = 'Night',
     this.countBothDates = false,
   });
@@ -156,6 +160,16 @@ class _StayDatePickerPageState extends State<StayDatePickerPage> {
         } else {
           _start = day;
           _end = day;
+        }
+        return;
+      }
+      if (widget.singleDayStart) {
+        // first tap = one day (this date until the next); a later date extends it
+        if (_start != null && day.isAfter(_start!)) {
+          _end = day;
+        } else {
+          _start = day;
+          _end = day.add(const Duration(days: 1));
         }
         return;
       }
@@ -309,7 +323,7 @@ class _StayDatePickerPageState extends State<StayDatePickerPage> {
                   Row(
                     children: [
                       Expanded(child: _dateBox(
-                          widget.eventDays ? 'Start Date' : 'Check-In Date',
+                          widget.eventDays || widget.singleDayStart ? 'Start Date' : 'Check-In Date',
                           _label(_start))),
                       Container(
                         margin: const EdgeInsets.symmetric(horizontal: 8),
@@ -330,7 +344,7 @@ class _StayDatePickerPageState extends State<StayDatePickerPage> {
                         ),
                       ),
                       Expanded(child: _dateBox(
-                          widget.eventDays ? 'End Date' : 'Check-Out Date',
+                          widget.eventDays || widget.singleDayStart ? 'End Date' : 'Check-Out Date',
                           _label(_end))),
                     ],
                   ),

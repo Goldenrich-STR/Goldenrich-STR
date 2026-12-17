@@ -126,7 +126,19 @@ String? minimumStayError(PropertyModel p, DateTime? from, DateTime? to) {
 
 /// A home with an extra-guest charge takes more guests than its capacity.
 bool extraGuestsAllowed(PropertyModel p) =>
-    !p.isEventVenue && !p.isCommercial && (p.extraGuestPrice ?? 0) > 0;
+    !p.isEventVenue && (p.extraGuestPrice ?? 0) > 0;
+
+/// Wording for the extra-person charge: staff in offices, guests in homes.
+String extraWord(PropertyModel p) => p.isCommercial ? 'staff' : 'guest';
+String extraUnitWord(PropertyModel p) =>
+    p.isHourly ? 'hour' : (p.isCommercial ? 'day' : 'night');
+
+/// "Rs 800": the host's extra-guest price, rounded like the website does.
+String extraGuestPriceLabel(PropertyModel p) {
+  final a = p.extraGuestPrice ?? 0;
+  final v = a >= 500 ? (a / 100).round() * 100 : a.round();
+  return 'Rs $v';
+}
 
 int guestLimit(PropertyModel p, int capacity) =>
     extraGuestsAllowed(p) ? 1000 : capacity;

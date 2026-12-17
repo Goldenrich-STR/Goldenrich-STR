@@ -39,6 +39,36 @@ class PropertyProvider with ChangeNotifier {
   }
 
   /// Live listings that match what a guest typed in the assistant.
+  /// How many live listings match a search text in each category. A search
+  /// that names a hotel or host must not be limited to one category.
+  Future<Map<String, int>> searchCategoryCounts(String text) async {
+    final found = await _fetchSearchList({'search': text, 'limit': 100});
+    final counts = <String, int>{};
+    for (final p in found) {
+      final c = p.isEventVenue
+          ? 'event_venue'
+          : p.isCommercial
+              ? 'commercial'
+              : 'residential';
+      counts[c] = (counts[c] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  /// Every live listing, page by page, for Nova's guided search.
+  Future<List<PropertyModel>> fetchAllListings() async {
+    final all = <String, PropertyModel>{};
+    for (var skip = 0; skip < 5000; skip += 100) {
+      final page = await _fetchSearchList({'limit': 100, 'skip': skip});
+      final before = all.length;
+      for (final p in page) {
+        all[p.propertyId] = p;
+      }
+      if (page.isEmpty || all.length == before) break;
+    }
+    return all.values.toList();
+  }
+
   Future<List<PropertyModel>> searchForAssistant(
       Map<String, dynamic> query) async {
     final list = await _fetchSearchList(query);

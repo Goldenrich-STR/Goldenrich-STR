@@ -1136,7 +1136,7 @@ const PropertyDetail = () => {
   const chargeableGuests = Math.max(1, adultGuests + childrenGuests);
   const listedExtraGuestPrice = normalizeListedExtraGuestPrice(property?.extra_guest_price);
   const hasExtraGuestPrice = listedExtraGuestPrice > 0;
-  const guestLimit = property?.category === 'event_venue' || property?.category === 'commercial' || !hasExtraGuestPrice ? maxGuests : 1000;
+  const guestLimit = property?.category === 'event_venue' || !hasExtraGuestPrice ? maxGuests : 1000;
   const canAddChargeableGuest = chargeableGuests < guestLimit;
   const includedGuests = Math.max(1, Number(property?.max_guests) || 1);
   const extraGuests = property?.category === 'event_venue' ? 0 : Math.max(0, chargeableGuests - includedGuests);
@@ -1767,7 +1767,7 @@ const PropertyDetail = () => {
       requireUnitSelection();
       return;
     }
-    if (property?.category === 'commercial' && Number(guests) > maxGuests) {
+    if (property?.category === 'commercial' && !hasExtraGuestPrice && Number(guests) > maxGuests) {
       setBookingError(`Total staff count cannot exceed the maximum capacity of ${maxGuests} staff`);
       return;
     }
@@ -2338,6 +2338,19 @@ const PropertyDetail = () => {
             {/* Title, location, key numbers and the first amenities */}
             <section id="pd-overview" className="scroll-mt-40">
               <h1 className="font-serif-hero text-[32px] font-semibold leading-tight text-charcoal md:text-[38px]" data-testid="property-title">{propertyName}</h1>
+              {(() => {
+                const cat = property.category;
+                const plural = (n, w) => `${n} ${n === 1 ? w : `${w}s`}`;
+                const rooms = Number(property.bedrooms) > 0 ? plural(Number(property.bedrooms), cat === 'commercial' ? 'cabin' : cat === 'event_venue' ? 'green room' : 'bedroom') : null;
+                const baths = Number(property.bathrooms) > 0 ? plural(Number(property.bathrooms), cat === 'residential' ? 'bathroom' : 'washroom') : null;
+                const parts = [
+                  guestCapacity > 0 ? plural(guestCapacity, cat === 'commercial' ? 'staff member' : 'guest').replace('staff members', 'staff') : null,
+                  rooms,
+                  baths,
+                  Number(property.area_sqft) > 0 ? `${Number(property.area_sqft).toLocaleString('en-IN')} sq.ft` : null,
+                ].filter(Boolean);
+                return parts.length ? <p className="mt-2 text-[16px] font-medium text-charcoal" data-testid="property-summary-line">{parts.join(' · ')}</p> : null;
+              })()}
               <p className="mt-2 text-[14px] text-gray-500">{formatAddress(property.address, property.city, property.state)}</p>
               {property.review_count > 0 && (
                 <button type="button" onClick={() => { const el = document.getElementById('pd-reviews'); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 140, behavior: 'smooth' }); }} className="mt-1 text-[14px] font-medium text-[#2563eb] !transform-none">
@@ -2350,10 +2363,10 @@ const PropertyDetail = () => {
                   <span className="inline-flex items-center gap-2 rounded-xl border border-[#bfdcf7] bg-[#f3f9ff] px-4 py-2.5 text-[14px] text-charcoal"><Users className="h-[18px] w-[18px]" strokeWidth={1.6} />{property.category === 'commercial' ? 'Up to ' + guestCapacity + ' staff' : 'Up to ' + guestCapacity + ' Guests'}</span>
                 )}
                 {Number(property.bedrooms || property.rooms) > 0 && (
-                  <span className="inline-flex items-center gap-2 rounded-xl border border-[#bfdcf7] bg-[#f3f9ff] px-4 py-2.5 text-[14px] text-charcoal"><Building2 className="h-[18px] w-[18px]" strokeWidth={1.6} />{Number(property.bedrooms || property.rooms)} {Number(property.bedrooms || property.rooms) === 1 ? 'Room' : 'Rooms'}</span>
+                  <span className="inline-flex items-center gap-2 rounded-xl border border-[#bfdcf7] bg-[#f3f9ff] px-4 py-2.5 text-[14px] text-charcoal"><Building2 className="h-[18px] w-[18px]" strokeWidth={1.6} />{Number(property.bedrooms || property.rooms)} {(() => { const n = Number(property.bedrooms || property.rooms); const w = property.category === 'commercial' ? 'Cabin' : property.category === 'event_venue' ? 'Green room' : 'Bedroom'; return n === 1 ? w : w + 's'; })()}</span>
                 )}
                 {Number(property.bathrooms || property.baths) > 0 && (
-                  <span className="inline-flex items-center gap-2 rounded-xl border border-[#bfdcf7] bg-[#f3f9ff] px-4 py-2.5 text-[14px] text-charcoal"><Bath className="h-[18px] w-[18px]" strokeWidth={1.6} />{Number(property.bathrooms || property.baths)} {Number(property.bathrooms || property.baths) === 1 ? 'Bath' : 'Baths'}</span>
+                  <span className="inline-flex items-center gap-2 rounded-xl border border-[#bfdcf7] bg-[#f3f9ff] px-4 py-2.5 text-[14px] text-charcoal"><Bath className="h-[18px] w-[18px]" strokeWidth={1.6} />{Number(property.bathrooms || property.baths)} {(() => { const n = Number(property.bathrooms || property.baths); const w = property.category === 'residential' ? 'Bathroom' : 'Washroom'; return n === 1 ? w : w + 's'; })()}</span>
                 )}
                 {property.area_sqft && Number(property.area_sqft) > 0 && (
                   <span className="inline-flex items-center gap-2 rounded-xl border border-[#bfdcf7] bg-[#f3f9ff] px-4 py-2.5 text-[14px] text-charcoal"><Grid className="h-[18px] w-[18px]" strokeWidth={1.6} />{property.area_sqft} sq.ft</span>
@@ -2449,8 +2462,12 @@ const PropertyDetail = () => {
                   { icon: Building2, label: 'Property type', value: propertyType },
                   { icon: Users, label: property.category === 'commercial' ? 'Staff capacity' : 'Guest capacity', value: guestCapacity ? `${guestCapacity} ${property.category === 'commercial' ? 'staff' : 'guests'}` : null },
                   { icon: CalendarIcon, label: isHourlyCommercial ? 'Minimum booking' : 'Minimum stay', value: isHourlyCommercial ? '1 hour' : property.minimum_stay_days ? `${property.minimum_stay_days} ${property.category === 'commercial' || property.category === 'event_venue' ? (Number(property.minimum_stay_days) === 1 ? 'day' : 'days') : (Number(property.minimum_stay_days) === 1 ? 'night' : 'nights')}` : null },
-                  { icon: Clock, label: 'Check-in time', value: formatListingTime(property.check_in_time) },
-                  { icon: Clock, label: 'Check-out time', value: formatListingTime(property.check_out_time) },
+                  ...(property.category === 'event_venue'
+                    ? [{ icon: Clock, label: 'Booking slots', value: availableSlots.map((slot) => slot.label).join(' | ') }]
+                    : [
+                      { icon: Clock, label: 'Check-in time', value: formatListingTime(property.check_in_time) },
+                      { icon: Clock, label: 'Check-out time', value: formatListingTime(property.check_out_time) },
+                    ]),
                   { icon: CreditCard, label: 'Starting price', value: roundedDisplayPricePerNight > 0 ? `Rs ${roundedDisplayPricePerNight.toLocaleString('en-IN')}` : null },
                   { icon: CheckCircle2, label: 'Extra person price', value: formatExtraPersonPrice(property.extra_guest_price) },
                 ].filter(fact => fact.value && fact.value !== 'Not specified').map((fact) => {
@@ -2498,7 +2515,9 @@ const PropertyDetail = () => {
                 ))}
               </div>
               <div className="mt-5 space-y-2 text-[13px] text-gray-600">
-                <p>Check-in time: {formatListingTime(property.check_in_time)}, Check-out time: {formatListingTime(property.check_out_time)}</p>
+                <p>{property.category === 'event_venue'
+                  ? `Event slots: ${availableSlots.map((slot) => slot.label).join(', ')}`
+                  : `Check-in time: ${formatListingTime(property.check_in_time)}, Check-out time: ${formatListingTime(property.check_out_time)}`}</p>
                 {property.minimum_stay_days > 1 && <p>Minimum stay: {property.minimum_stay_days} {isHourlyCommercial ? 'hour(s)' : 'nights'}</p>}
                 <p>Refunds go back to the original payment method and take 8-10 business days to credit after approval. The platform convenience fee and payment gateway charges are non-refundable.</p>
                 <Link to="/refund-policy" className="inline-block font-medium text-[#2563eb] hover:underline">Read the full Cancellation &amp; Refund Policy</Link>
@@ -3213,7 +3232,7 @@ const PropertyDetail = () => {
                     onClick={() => openBookingCalendar('checkIn')}
                     className="p-4 text-left hover:bg-white transition-colors group rounded-tl-2xl"
                   >
-                    <label className="text-[9px] font-bold tracking-tight text-charcoal-muted uppercase tracking-widest mb-1 block group-hover:text-terracotta transition-colors">{isHourlySingleDay ? 'Booking Date' : isHourlyCommercial ? 'Start Date' : t('checkIn')}</label>
+                    <label className="text-[9px] font-bold tracking-tight text-charcoal-muted uppercase tracking-widest mb-1 block group-hover:text-terracotta transition-colors">{isHourlySingleDay ? 'Booking Date' : property.category === 'event_venue' ? 'Event Date' : isHourlyCommercial ? 'Start Date' : t('checkIn')}</label>
                     <div id="cal-trigger" className="w-full text-xs font-bold tracking-tight text-charcoal bg-transparent outline-none cursor-pointer">
                       {checkIn || 'Select Date'}
                     </div>
@@ -3223,7 +3242,7 @@ const PropertyDetail = () => {
                     onClick={() => openBookingCalendar('checkOut')}
                     className="p-4 text-left hover:bg-white transition-colors group rounded-tr-2xl"
                   >
-                    <label className="text-[9px] font-bold tracking-tight text-charcoal-muted uppercase tracking-widest mb-1 block group-hover:text-terracotta transition-colors">{isHourlyCommercial ? 'End Date' : t('checkOut')}</label>
+                    <label className="text-[9px] font-bold tracking-tight text-charcoal-muted uppercase tracking-widest mb-1 block group-hover:text-terracotta transition-colors">{isHourlyCommercial || property.category === 'event_venue' ? 'End Date' : t('checkOut')}</label>
                     <div id="cal-trigger-out" className="w-full text-xs font-bold tracking-tight text-charcoal bg-transparent outline-none cursor-pointer">
                       {checkOut || 'Select Date'}
                     </div>

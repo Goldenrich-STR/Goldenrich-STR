@@ -91,7 +91,9 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
     });
   }
   bool get _isInstantBook => widget.property.isInstantBook;
-  int get _guestCount => _isEvent ? _eventGuests : _adults + _children;
+  int get _guestCount => _isEvent
+      ? _eventGuests
+      : _adults + (widget.property.isCommercial ? 0 : _children);
   int get _maxGuests => capacityOf(widget.property, widget.unitId);
 
   @override
@@ -821,7 +823,7 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
                           ]),
                 const SizedBox(height: 16),
                 Row(children: [
-                  fact('TOTAL GUESTS', '$_guestCount'),
+                  fact(widget.property.isCommercial ? 'TOTAL STAFF' : 'TOTAL GUESTS', '$_guestCount'),
                   if (_hourly != null)
                     fact('BILLABLE TIME', _hourly!.billableLabel)
                   else
@@ -1110,12 +1112,16 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
             onChanged: (v) => setState(() => _eventGuests = v),
           )
         else ...[
-          _counter('Adults', _adults, 1, limit,
-              (v) => setState(() => _adults = v)),
-          _counter('Children', _children, 0, limit,
-              (v) => setState(() => _children = v)),
+          _counter(widget.property.isCommercial ? 'Staff' : 'Adults', _adults,
+              1, limit, (v) => setState(() => _adults = v)),
+          if (!widget.property.isCommercial)
+            _counter('Children', _children, 0, limit,
+                (v) => setState(() => _children = v)),
           const SizedBox(height: 8),
-          Text('Maximum $_maxGuests guests',
+          Text(
+              widget.property.isCommercial
+                  ? 'Maximum $_maxGuests staff'
+                  : 'Maximum $_maxGuests guests',
               style: GoogleFonts.inter(color: AppTheme.charcoalMuted)),
         ],
       ],
@@ -1159,12 +1165,22 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
         _sectionTitle('Review your booking'),
         _summaryHeader(),
         _bookingModeNotice(),
-        _line('Trip',
-            '${_quote?['check_in_date'] ?? '-'} -> ${_quote?['check_out_date'] ?? '-'}'),
+        if (_isEvent)
+          _line(
+              _quote?['check_in_date'] == _quote?['check_out_date']
+                  ? 'Event date'
+                  : 'Event dates',
+              _quote?['check_in_date'] == _quote?['check_out_date']
+                  ? '${_quote?['check_in_date'] ?? '-'}'
+                  : '${_quote?['check_in_date'] ?? '-'} -> ${_quote?['check_out_date'] ?? '-'}')
+        else
+          _line('Trip',
+              '${_quote?['check_in_date'] ?? '-'} -> ${_quote?['check_out_date'] ?? '-'}'),
         if (_hourly != null)
           _line('Daily Hours',
               '${_hourly!.timeLabel} (${_hourly!.billableLabel})'),
-        _line('Guests', '$_guestCount guests'),
+        _line(widget.property.isCommercial ? 'Staff' : 'Guests',
+            '$_guestCount ${widget.property.isCommercial ? 'staff' : 'guests'}'),
         if (_isEvent) ...[
           _line('Selected Slot', eventSlots(widget.property)[_slot] ?? _slot),
           if (foodChoices(widget.property).containsKey(_foodPreference))
@@ -1301,9 +1317,11 @@ class _BookingFlowScreenState extends State<BookingFlowScreen> {
                 final n = _guestCount - cap;
                 final price = widget.property.extraGuestPrice ?? 0;
                 if (n > 0 && price > 0) {
-                  return 'Extra guests: ${_money(price)} x $n x $duration $label${duration == 1 ? '' : 's'}';
+                  return '${widget.property.isCommercial ? 'Extra staff' : 'Extra guests'}: ${_money(price)} x $n x $duration $label${duration == 1 ? '' : 's'}';
                 }
-                return 'Extra guest fee';
+                return widget.property.isCommercial
+                    ? 'Extra staff fee'
+                    : 'Extra guest fee';
               }(),
               _money(q['extra_guest_fee'] as num)),
         _lineIf('Taxes & GST', q['taxes'] as num?),

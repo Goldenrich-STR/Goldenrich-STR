@@ -1781,7 +1781,22 @@ const PropertyCard = ({ property, compact, onHover, onClick, propertyUrl, style,
   const guestCapacity = property.guests || property.max_guests || property.capacity;
   const compactFacts = [
     propertyTypeLabel,
-    guestCapacity ? `Up to ${guestCapacity} guests` : null,
+    guestCapacity
+      ? `Up to ${guestCapacity} guests${(() => {
+        if (property.category !== 'event_venue' || !property.house_rules) return '';
+        try {
+          const rules = typeof property.house_rules === 'string' ? JSON.parse(property.house_rules) : property.house_rules;
+          const n = ['morning', 'afternoon', 'evening'].filter((k) => rules?.[`timings_${k}_start`] && rules?.[`timings_${k}_end`]).length;
+          return n > 0 ? ` · ${n} ${n === 1 ? 'slot' : 'slots'}` : '';
+        } catch (e) { return ''; }
+      })()}${Number(property.extra_guest_price) > 0 && !['event_venue', 'commercial'].includes(property.category) ? ` (+Rs ${Math.round(Number(property.extra_guest_price))}/extra)` : ''}`
+      : null,
+    (Number(property.bedrooms) > 0 || Number(property.bathrooms) > 0)
+      ? [
+        Number(property.bedrooms) > 0 ? `${property.bedrooms} ${property.category === 'commercial' ? 'Cabin' : property.category === 'event_venue' ? 'Green room' : 'Bed'}${Number(property.bedrooms) > 1 && property.category !== 'residential' ? 's' : ''}` : null,
+        Number(property.bathrooms) > 0 ? `${property.bathrooms} ${property.category === 'residential' ? 'Bath' : 'Washroom'}${Number(property.bathrooms) > 1 && property.category !== 'residential' ? 's' : ''}` : null,
+      ].filter(Boolean).join(' · ')
+      : null,
     property.bhk_type || null,
     property.size_sqft ? `${Number(property.size_sqft).toLocaleString('en-IN')} sq ft` : null,
   ].filter(Boolean).slice(0, 3);

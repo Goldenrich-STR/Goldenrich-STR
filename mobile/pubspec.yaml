@@ -1,6 +1,6 @@
 name: goldenrich_str_mobile
 description: A production-ready mobile application for Goldenrich STR platform.
-version: 1.0.7+14
+version: 1.0.8+15
 
 environment:
   sdk: '>=3.12.0 <4.0.0'
@@ -49,4 +49,6 @@ flutter:
     - assets/images/partners/
     - assets/images/collections/
     - assets/images/christmas/
+    - assets/images/chatbot/
+    - assets/data/nova_questions.json
     - assets/images/ui/recent-search-home.webp

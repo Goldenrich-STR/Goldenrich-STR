@@ -1,3 +1,4 @@
+import 'booking_rules.dart' show eventSlots;
 import '../../utils/balanced_title.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -4561,7 +4562,7 @@ class _RecentlyVisitedCard extends StatelessWidget {
                         ),
                       ),
                       child: Text(
-                        'Up to ${property.maxGuests} Guests - ${property.bhkType.isNotEmpty ? property.bhkType.toUpperCase() : property.propertyType.replaceAll('_', ' ')}',
+                        '${property.roomsText != null ? '${property.roomsText} · ' : ''}${property.bathsText != null ? '${property.bathsText} · ' : ''}Up to ${property.maxGuests} Guests${property.isEventVenue && (property.houseRules ?? '').isNotEmpty ? ' · ${eventSlots(property).length} ${eventSlots(property).length == 1 ? 'slot' : 'slots'}' : ''}${!property.isEventVenue && (property.extraGuestPrice ?? 0) > 0 ? ' (+Rs ${property.extraGuestPrice!.round()}/extra)' : ''} - ${property.bhkType.isNotEmpty ? property.bhkType.toUpperCase() : property.propertyType.replaceAll('_', ' ')}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(

@@ -503,10 +503,30 @@
 }
 
 .ai-shimmer {
-  background: linear-gradient(90deg, #5f6368 30%, #9b72cb 45%, #4285f4 55%, #5f6368 70%);
+  background: linear-gradient(90deg, #5f6368 30%, #d4af37 45%, #0b6e4f 55%, #5f6368 70%);
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   animation: ai-shimmer 2.2s linear infinite;
+}
+
+/* Nova: the assistant's floating face */
+.nova-float { animation: nova-float 3.2s ease-in-out infinite; }
+.nova-ring { animation: nova-ring 2.8s ease-out infinite; }
+.nova-antenna { animation: nova-sway 3.2s ease-in-out infinite; transform-origin: 256px 222px; }
+.nova-bulb { animation: nova-bulb 1.6s ease-in-out infinite; }
+.nova-bulb-2 { animation-delay: .8s; }
+.nova-eye { animation: nova-blink 4s infinite; transform-box: fill-box; transform-origin: center; }
+.nova-hello { animation: nova-hello 14s ease-in-out infinite; opacity: 0; }
+
+@keyframes nova-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes nova-ring { 0% { transform: scale(1); opacity: .55; } 70%, 100% { transform: scale(1.55); opacity: 0; } }
+@keyframes nova-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes nova-bulb { 0%, 100% { fill: #D4AF37; } 50% { fill: #FFF1B8; } }
+@keyframes nova-blink { 0%, 44%, 50%, 100% { transform: scaleY(1); } 47% { transform: scaleY(.1); } }
+@keyframes nova-hello { 0%, 8% { opacity: 0; transform: translateX(8px); } 12%, 38% { opacity: 1; transform: translateX(0); } 44%, 100% { opacity: 0; transform: translateX(8px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .nova-float, .nova-ring, .nova-antenna, .nova-bulb, .nova-eye, .nova-hello { animation: none; }
 }

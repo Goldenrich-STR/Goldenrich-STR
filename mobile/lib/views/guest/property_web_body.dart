@@ -28,7 +28,10 @@ const _muted = Color(0xFF6B7280);
 const _blue = Color(0xFF2563EB);
 
 TextStyle _serif(double size) => GoogleFonts.playfairDisplay(
-    fontSize: size, fontWeight: FontWeight.w600, color: _ink);
+  fontSize: size,
+  fontWeight: FontWeight.w600,
+  color: _ink,
+);
 
 String _titleCase(String raw) {
   final text = raw.replaceAll('custom_', '').replaceAll('_', ' ').trim();
@@ -125,8 +128,11 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
     setState(() => _unitNotice = true);
     final ctx = _keys['Units']?.currentContext;
     if (ctx != null) {
-      Scrollable.ensureVisible(ctx,
-          duration: const Duration(milliseconds: 350), alignment: 0.02);
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 350),
+        alignment: 0.02,
+      );
     }
   }
 
@@ -172,8 +178,9 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
         params['check_out'] = _iso(widget.checkOut!);
       }
       final res = await ApiService().dio.get(
-          '/calendar/properties/${p.propertyId}/unit-availability',
-          queryParameters: params);
+        '/calendar/properties/${p.propertyId}/unit-availability',
+        queryParameters: params,
+      );
       if (mounted && res.data is Map) {
         setState(() => _availability = Map<String, dynamic>.from(res.data));
       }
@@ -184,8 +191,11 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
     setState(() => _tab = tab);
     final ctx = _keys[tab]?.currentContext;
     if (ctx != null) {
-      Scrollable.ensureVisible(ctx,
-          duration: const Duration(milliseconds: 350), alignment: 0.02);
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 350),
+        alignment: 0.02,
+      );
     }
   }
 
@@ -193,7 +203,11 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
   Widget _header() {
     return Container(
       padding: EdgeInsets.fromLTRB(
-          6, MediaQuery.paddingOf(context).top + 6, 14, 8),
+        6,
+        MediaQuery.paddingOf(context).top + 6,
+        14,
+        8,
+      ),
       color: Colors.white,
       child: Row(
         children: [
@@ -211,7 +225,10 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
   Widget _breadcrumb() {
     final cat = _titleCase(p.category);
     final type = _titleCase(p.propertyType);
-    TextStyle link = GoogleFonts.inter(fontSize: 12, color: const Color(0xFF8A6100));
+    TextStyle link = GoogleFonts.inter(
+      fontSize: 12,
+      color: const Color(0xFF8A6100),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: Row(
@@ -258,8 +275,11 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                   children: [
                     _roundBtn(LucideIcons.share2, widget.onShare),
                     const SizedBox(width: 8),
-                    _roundBtn(LucideIcons.heart, widget.onWishlist,
-                        active: widget.wishlisted),
+                    _roundBtn(
+                      LucideIcons.heart,
+                      widget.onWishlist,
+                      active: widget.wishlisted,
+                    ),
                   ],
                 ),
               ),
@@ -271,28 +291,33 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                     onTap: () => widget.onOpenGallery(images, 0),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: [
                           BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.18),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3)),
+                            color: Colors.black.withValues(alpha: 0.18),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
                         ],
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(LucideIcons.images,
-                              size: 14, color: _ink),
+                          const Icon(LucideIcons.images, size: 14, color: _ink),
                           const SizedBox(width: 6),
-                          Text('View Photos',
-                              style: GoogleFonts.inter(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: _ink)),
+                          Text(
+                            'View Photos',
+                            style: GoogleFonts.inter(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: _ink,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -315,10 +340,12 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
           color: Colors.white,
           shape: BoxShape.circle,
         ),
-        child: Icon(icon,
-            size: 17,
-            color: active ? Colors.red : _ink,
-            fill: active ? 1 : 0),
+        child: Icon(
+          icon,
+          size: 17,
+          color: active ? Colors.red : _ink,
+          fill: active ? 1 : 0,
+        ),
       ),
     );
   }
@@ -351,16 +378,19 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
-                          width: 2,
-                          color: _tab == n ? _ink : Colors.transparent),
+                        width: 2,
+                        color: _tab == n ? _ink : Colors.transparent,
+                      ),
                     ),
                   ),
-                  child: Text(n,
-                      style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight:
-                              _tab == n ? FontWeight.w600 : FontWeight.w500,
-                          color: _tab == n ? _ink : _muted)),
+                  child: Text(
+                    n,
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: _tab == n ? FontWeight.w600 : FontWeight.w500,
+                      color: _tab == n ? _ink : _muted,
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -370,8 +400,10 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
   }
 
   Widget _titleBlock() {
-    final address = visibleAddress(p,
-        loggedIn: context.watch<AuthProvider>().isAuthenticated);
+    final address = visibleAddress(
+      p,
+      loggedIn: context.watch<AuthProvider>().isAuthenticated,
+    );
     final reviews = p.reviewCount ?? 0;
     return Padding(
       key: _keys['Overview'],
@@ -379,23 +411,40 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(p.title,
-              style: GoogleFonts.playfairDisplay(
-                  fontSize: 30,
-                  height: 1.15,
-                  fontWeight: FontWeight.w600,
-                  color: _ink)),
+          Text(
+            p.title,
+            style: GoogleFonts.playfairDisplay(
+              fontSize: 30,
+              height: 1.15,
+              fontWeight: FontWeight.w600,
+              color: _ink,
+            ),
+          ),
           const SizedBox(height: 10),
-          Text(address,
+          if (_summaryLine(p).isNotEmpty) ...[
+            Text(
+              _summaryLine(p),
               style: GoogleFonts.inter(
-                  fontSize: 14, height: 1.45, color: _muted)),
+                fontSize: 15.5,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+                color: _ink,
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
+          Text(
+            address,
+            style: GoogleFonts.inter(fontSize: 14, height: 1.45, color: _muted),
+          ),
           if (reviews > 0 && (p.rating ?? 0) > 0) ...[
             const SizedBox(height: 6),
             GestureDetector(
               onTap: () => _jump('Reviews'),
               child: Text(
-                  '${p.rating!.toStringAsFixed(1)} · $reviews ${reviews == 1 ? 'Review' : 'Reviews'}',
-                  style: GoogleFonts.inter(fontSize: 14, color: _blue)),
+                '${p.rating!.toStringAsFixed(1)} · $reviews ${reviews == 1 ? 'Review' : 'Reviews'}',
+                style: GoogleFonts.inter(fontSize: 14, color: _blue),
+              ),
             ),
           ],
           const SizedBox(height: 16),
@@ -403,14 +452,27 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
             spacing: 10,
             runSpacing: 10,
             children: [
-              _factChip(LucideIcons.users,
-                  'Up to ${p.maxGuests} ${p.participantLabel[0].toUpperCase()}${p.participantLabel.substring(1)}'),
+              _factChip(
+                LucideIcons.users,
+                'Up to ${p.maxGuests} ${p.participantLabel[0].toUpperCase()}${p.participantLabel.substring(1)}',
+              ),
+              if (extraGuestsAllowed(p))
+                _factChip(
+                  LucideIcons.userPlus,
+                  'Extra ${extraWord(p)} ${extraGuestPriceLabel(p)}/${extraUnitWord(p)}',
+                ),
+              if (p.roomsText != null)
+                _factChip(LucideIcons.bedDouble, p.roomsText!),
+              if (p.bathsText != null)
+                _factChip(LucideIcons.bath, p.bathsText!),
               if (p.areaSqft > 0)
-                _factChip(LucideIcons.layoutGrid, '${p.areaSqft.round()} sq.ft'),
-              if (p.petFriendly) _factChip(LucideIcons.pawPrint, 'Pet Friendly'),
-              if (p.hasCook ||
-                  p.hasSelfCook ||
-                  p.packages.isNotEmpty)
+                _factChip(
+                  LucideIcons.layoutGrid,
+                  '${p.areaSqft.round()} sq.ft',
+                ),
+              if (p.petFriendly)
+                _factChip(LucideIcons.pawPrint, 'Pet Friendly'),
+              if (p.hasCook || p.hasSelfCook || p.packages.isNotEmpty)
                 _factChip(LucideIcons.utensilsCrossed, 'Meals Available'),
             ],
           ),
@@ -432,9 +494,14 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
         children: [
           Icon(icon, size: 17, color: _ink),
           const SizedBox(width: 9),
-          Text(text,
-              style: GoogleFonts.inter(
-                  fontSize: 14, fontWeight: FontWeight.w500, color: _ink)),
+          Text(
+            text,
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: _ink,
+            ),
+          ),
         ],
       ),
     );
@@ -455,11 +522,16 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(amenityLabel(key),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                  fontSize: 13.5, fontWeight: FontWeight.w500, color: _ink)),
+          child: Text(
+            amenityLabel(key),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+              color: _ink,
+            ),
+          ),
         ),
       ],
     );
@@ -511,21 +583,31 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                     child: Icon(amenityIcon(a), size: 20, color: _ink),
                   ),
                   const SizedBox(height: 6),
-                  Text(amenityLabel(a),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                          fontSize: 11.5, height: 1.2, color: _ink)),
+                  Text(
+                    amenityLabel(a),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      height: 1.2,
+                      color: _ink,
+                    ),
+                  ),
                 ],
               ),
             ),
           if (more > 0)
             GestureDetector(
               onTap: _showAllAmenities,
-              child: Text('+$more Amenities',
-                  style: GoogleFonts.inter(
-                      fontSize: 14, fontWeight: FontWeight.w500, color: _blue)),
+              child: Text(
+                '+$more Amenities',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: _blue,
+                ),
+              ),
             ),
         ],
       ),
@@ -558,11 +640,14 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
               CircleAvatar(
                 radius: 28,
                 backgroundColor: const Color(0xFFD81B60),
-                child: Text(initials.isEmpty ? 'H' : initials,
-                    style: GoogleFonts.inter(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white)),
+                child: Text(
+                  initials.isEmpty ? 'H' : initials,
+                  style: GoogleFonts.inter(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white,
+                  ),
+                ),
               ),
               Positioned(
                 right: -2,
@@ -575,8 +660,11 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 2),
                   ),
-                  child: const Icon(LucideIcons.shieldCheck,
-                      size: 10, color: Colors.white),
+                  child: const Icon(
+                    LucideIcons.shieldCheck,
+                    size: 10,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ],
@@ -585,12 +673,19 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Hosted by $name',
-                  style: GoogleFonts.inter(
-                      fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
+              Text(
+                'Hosted by $name',
+                style: GoogleFonts.inter(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: _ink,
+                ),
+              ),
               if (joined.isNotEmpty)
-                Text(joined,
-                    style: GoogleFonts.inter(fontSize: 13, color: _muted)),
+                Text(
+                  joined,
+                  style: GoogleFonts.inter(fontSize: 13, color: _muted),
+                ),
             ],
           ),
         ],
@@ -608,7 +703,8 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
   Widget _tierRibbon(String tier) {
     if (tier.isEmpty) return const SizedBox.shrink();
     // standard / deluxe / premium have their own colour; a typed class (Suite...) gets teal
-    final c = _tierStyles[tier] ??
+    final c =
+        _tierStyles[tier] ??
         const [Color(0xFF2FB59A), Color(0xFF1B8470), Color(0xFF0F5A4B)];
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
@@ -618,18 +714,23 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
           end: Alignment.bottomCenter,
           colors: [c[0], c[1]],
         ),
-        borderRadius: const BorderRadius.horizontal(right: Radius.circular(999)),
+        borderRadius: const BorderRadius.horizontal(
+          right: Radius.circular(999),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(LucideIcons.badgeCheck, size: 10, color: Colors.white),
           const SizedBox(width: 3),
-          Text(_titleCase(tier),
-              style: GoogleFonts.inter(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white)),
+          Text(
+            _titleCase(tier),
+            style: GoogleFonts.inter(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
         ],
       ),
     );
@@ -638,19 +739,22 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
   /// All photos of one unit, swipeable, full screen.
   void _openUnitGallery(PropertyUnit u) {
     if (u.images.isEmpty) return;
-    Navigator.of(context).push(MaterialPageRoute(
+    Navigator.of(context).push(
+      MaterialPageRoute(
         builder: (_) => PhotoTourPage(
-              title: u.name,
-              groups: {
-                u.name: [for (final i in u.images) AppConfig.resolveImageUrl(i)]
-              },
-            )));
+          title: u.name,
+          groups: {
+            u.name: [for (final i in u.images) AppConfig.resolveImageUrl(i)],
+          },
+        ),
+      ),
+    );
   }
 
   Widget _unitCard(PropertyUnit u) {
     final selected = widget.selectedUnitId == u.unitId;
-    final booked = (_availability?['booked_unit_ids'] as List?)
-            ?.contains(u.unitId) ??
+    final booked =
+        (_availability?['booked_unit_ids'] as List?)?.contains(u.unitId) ??
         false;
     final details = [
       if (u.areaSqft != null && u.areaSqft! > 0) '${u.areaSqft!.round()} sq.ft',
@@ -670,12 +774,17 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFFFBF1D6), Color(0xFFF7F7F7), Color(0xFFE1EFE6)],
+                colors: [
+                  Color(0xFFFBF1D6),
+                  Color(0xFFF7F7F7),
+                  Color(0xFFE1EFE6),
+                ],
               ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                  color: selected ? _ink : const Color(0xFFD0D0D0),
-                  width: selected ? 1.6 : 1),
+                color: selected ? _ink : const Color(0xFFD0D0D0),
+                width: selected ? 1.6 : 1,
+              ),
             ),
             child: Row(
               children: [
@@ -692,7 +801,10 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                             height: 62,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => Container(
-                                width: 78, height: 62, color: Colors.grey.shade200),
+                              width: 78,
+                              height: 62,
+                              color: Colors.grey.shade200,
+                            ),
                           ),
                         ),
                         Positioned(
@@ -700,7 +812,9 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                           bottom: 4,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.65),
                               borderRadius: BorderRadius.circular(999),
@@ -708,14 +822,20 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(LucideIcons.images,
-                                    size: 11, color: Colors.white),
+                                const Icon(
+                                  LucideIcons.images,
+                                  size: 11,
+                                  color: Colors.white,
+                                ),
                                 const SizedBox(width: 3),
-                                Text('${u.images.length}',
-                                    style: GoogleFonts.inter(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.white)),
+                                Text(
+                                  '${u.images.length}',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -732,31 +852,46 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                       shape: BoxShape.circle,
                       border: Border.all(color: const Color(0xFFD0D0D0)),
                     ),
-                    child: const Icon(LucideIcons.bedDouble, size: 19, color: _ink),
+                    child: const Icon(
+                      LucideIcons.bedDouble,
+                      size: 19,
+                      color: _ink,
+                    ),
                   ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(u.name,
-                          style: GoogleFonts.inter(
-                              fontSize: 14.5,
-                              height: 1.25,
-                              fontWeight: FontWeight.w600,
-                              color: _ink)),
+                      Text(
+                        u.name,
+                        style: GoogleFonts.inter(
+                          fontSize: 14.5,
+                          height: 1.25,
+                          fontWeight: FontWeight.w600,
+                          color: _ink,
+                        ),
+                      ),
                       const SizedBox(height: 4),
-                      Text(details,
-                          style: GoogleFonts.inter(
-                              fontSize: 11.5, height: 1.3, color: _muted)),
+                      Text(
+                        details,
+                        style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          height: 1.3,
+                          color: _muted,
+                        ),
+                      ),
                       if (booked)
                         Padding(
                           padding: const EdgeInsets.only(top: 3),
-                          child: Text('Booked for these dates',
-                              style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.red.shade600)),
+                          child: Text(
+                            'Booked for these dates',
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.red.shade600,
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -765,17 +900,23 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(CurrencyFormatter.whole(u.price),
-                        style: GoogleFonts.inter(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: _ink)),
-                    Text('/ ${p.pricingUnitLabel.toUpperCase()}',
-                        style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.5,
-                            color: _muted)),
+                    Text(
+                      CurrencyFormatter.whole(u.price),
+                      style: GoogleFonts.inter(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: _ink,
+                      ),
+                    ),
+                    Text(
+                      '/ ${p.pricingUnitLabel.toUpperCase()}',
+                      style: GoogleFonts.inter(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                        color: _muted,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -797,8 +938,11 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
       builder: (_) => StatefulBuilder(
         builder: (context, setSheet) {
           final list = [...p.units]
-            ..sort((a, b) =>
-                sort == 'low' ? a.price.compareTo(b.price) : b.price.compareTo(a.price));
+            ..sort(
+              (a, b) => sort == 'low'
+                  ? a.price.compareTo(b.price)
+                  : b.price.compareTo(a.price),
+            );
           return _SheetFrame(
             title: 'All units',
             child: Column(
@@ -808,7 +952,7 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                   children: [
                     for (final o in const [
                       ['low', 'Price: Low to High'],
-                      ['high', 'Price: High to Low']
+                      ['high', 'Price: High to Low'],
                     ])
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
@@ -816,21 +960,27 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                           onTap: () => setSheet(() => sort = o[0]),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               color: sort == o[0]
                                   ? const Color(0xFFEAF4FF)
                                   : Colors.white,
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                  color: sort == o[0]
-                                      ? const Color(0xFF3B9CF5)
-                                      : const Color(0xFFD5D5D5)),
+                                color: sort == o[0]
+                                    ? const Color(0xFF3B9CF5)
+                                    : const Color(0xFFD5D5D5),
+                              ),
                             ),
-                            child: Text(o[1],
-                                style: GoogleFonts.inter(
-                                    fontSize: 12,
-                                    color: sort == o[0] ? _blue : _ink)),
+                            child: Text(
+                              o[1],
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                color: sort == o[0] ? _blue : _ink,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -870,32 +1020,39 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
           Text('Available units', style: _serif(26)),
           const SizedBox(height: 8),
           if (free != null)
-            Text.rich(TextSpan(children: [
+            Text.rich(
               TextSpan(
-                text: free > 0
-                    ? '$free of $total units available'
-                    : (avail?['host_blocked'] == true
-                        ? 'Not available'
-                        : 'All units are booked'),
-                style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: free > 0
-                        ? const Color(0xFF1F8A4C)
-                        : Colors.red.shade600),
-              ),
-              TextSpan(
-                text: datesChosen
-                    ? ' for your dates'
-                    : p.isCommercial || p.isEventVenue
+                children: [
+                  TextSpan(
+                    text: free > 0
+                        ? '$free of $total units available'
+                        : (avail?['host_blocked'] == true
+                              ? 'Not available'
+                              : 'All units are booked'),
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: free > 0
+                          ? const Color(0xFF1F8A4C)
+                          : Colors.red.shade600,
+                    ),
+                  ),
+                  TextSpan(
+                    text: datesChosen
+                        ? ' for your dates'
+                        : p.isCommercial || p.isEventVenue
                         ? ' today'
                         : ' tonight',
-                style: GoogleFonts.inter(fontSize: 13, color: _muted),
+                    style: GoogleFonts.inter(fontSize: 13, color: _muted),
+                  ),
+                ],
               ),
-            ])),
+            ),
           const SizedBox(height: 2),
-          Text('Select a unit to see its availability and book it.',
-              style: GoogleFonts.inter(fontSize: 12, color: _muted)),
+          Text(
+            'Select a unit to see its availability and book it.',
+            style: GoogleFonts.inter(fontSize: 12, color: _muted),
+          ),
           if (_unitNotice && widget.selectedUnitId == null)
             Container(
               width: double.infinity,
@@ -906,20 +1063,28 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: const Color(0xFFB7DEC6)),
               ),
-              child: Text('Please select a unit first, then choose your dates.',
-                  style: GoogleFonts.inter(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF1F6B3F))),
+              child: Text(
+                'Please select a unit first, then choose your dates.',
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF1F6B3F),
+                ),
+              ),
             ),
           const SizedBox(height: 14),
           for (final u in inline) _unitCard(u),
           if (more > 0)
             GestureDetector(
               onTap: _showAllUnits,
-              child: Text('+$more more ${more == 1 ? 'unit' : 'units'}',
-                  style: GoogleFonts.inter(
-                      fontSize: 14, fontWeight: FontWeight.w500, color: _blue)),
+              child: Text(
+                '+$more more ${more == 1 ? 'unit' : 'units'}',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: _blue,
+                ),
+              ),
             ),
         ],
       ),
@@ -929,34 +1094,41 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
   // ------------------------------------------------------------ details
   Widget _detailsSection() {
     Widget row(IconData icon, String label, String value) => Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFD5D5D5)),
-                ),
-                child: Icon(icon, size: 19, color: _ink),
-              ),
-              const SizedBox(width: 14),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label,
-                      style: GoogleFonts.inter(fontSize: 12, color: _muted)),
-                  Text(value,
-                      style: GoogleFonts.inter(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          color: _ink)),
-                ],
-              ),
-            ],
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFD5D5D5)),
+            ),
+            child: Icon(icon, size: 19, color: _ink),
           ),
-        );
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: GoogleFonts.inter(fontSize: 12, color: _muted),
+                ),
+                Text(
+                  value,
+                  style: GoogleFonts.inter(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: _ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 34, 16, 0),
       child: Column(
@@ -970,19 +1142,39 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
           ),
           const SizedBox(height: 18),
           row(LucideIcons.mapPin, 'Location', '${p.city}, ${p.state}'),
-          row(LucideIcons.building, 'Property type', _titleCase(p.propertyType)),
-          row(LucideIcons.users, 'Guest capacity', '${p.maxGuests} guests'),
           row(
-              LucideIcons.moon,
-              p.isHourly ? 'Minimum booking' : 'Minimum stay',
-              p.isHourly ? '1 hour' : p.minimumStayLabel),
-          row(LucideIcons.logIn, 'Check-in time', _time(p.checkInTime)),
-          row(LucideIcons.logOut, 'Check-out time', _time(p.checkOutTime)),
-          row(LucideIcons.tag, 'Starting price',
-              'Rs ${p.customerDisplayPrice.round()}'),
-          if (!p.isEventVenue &&
-              !p.isCommercial &&
-              (p.extraGuestPrice ?? 0) > 0)
+            LucideIcons.building,
+            'Property type',
+            _titleCase(p.propertyType),
+          ),
+          row(LucideIcons.users, 'Guest capacity', '${p.maxGuests} guests'),
+          if (p.roomsText != null)
+            row(LucideIcons.bedDouble, '${p.roomsWord}s', '${p.bedrooms}'),
+          if (p.bathsText != null)
+            row(LucideIcons.bath, '${p.bathsWord}s', '${p.bathrooms}'),
+          if (p.areaSqft > 0)
+            row(LucideIcons.layoutGrid, 'Area', '${p.areaSqft.round()} sq.ft'),
+          row(
+            LucideIcons.moon,
+            p.isHourly ? 'Minimum booking' : 'Minimum stay',
+            p.isHourly ? '1 hour' : p.minimumStayLabel,
+          ),
+          if (p.isEventVenue)
+            row(
+              LucideIcons.clock,
+              'Booking slots',
+              eventSlots(p).values.join('\n'),
+            )
+          else ...[
+            row(LucideIcons.logIn, 'Check-in time', _time(p.checkInTime)),
+            row(LucideIcons.logOut, 'Check-out time', _time(p.checkOutTime)),
+          ],
+          row(
+            LucideIcons.tag,
+            'Starting price',
+            'Rs ${p.customerDisplayPrice.round()}',
+          ),
+          if (extraGuestsAllowed(p))
             row(LucideIcons.checkCircle2, 'Extra person price', () {
               final a = p.extraGuestPrice!;
               final v = a >= 500 ? (a / 100).round() * 100 : a.round();
@@ -991,6 +1183,20 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
         ],
       ),
     );
+  }
+
+  /// "4 guests · 2 bedrooms · 2 bathrooms · 950 sq.ft" - only what the host saved.
+  String _summaryLine(PropertyModel p) {
+    final parts = <String>[
+      if (p.maxGuests > 0)
+        p.isCommercial
+            ? 'Up to ${p.maxGuests} staff'
+            : '${p.maxGuests} ${p.maxGuests == 1 ? 'guest' : 'guests'}',
+      if (p.roomsText != null) p.roomsText!,
+      if (p.bathsText != null) p.bathsText!,
+      if (p.areaSqft > 0) '${p.areaSqft.round()} sq.ft',
+    ];
+    return parts.join(' · ');
   }
 
   String _time(String hhmm) {
@@ -1013,19 +1219,31 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
         children: [
           Text('About this space', style: _serif(26)),
           const SizedBox(height: 12),
-          Text(text,
-              maxLines: _descExpanded ? null : 6,
-              overflow: _descExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                  fontSize: 14, height: 1.6, color: const Color(0xFF3B4250))),
+          Text(
+            text,
+            maxLines: _descExpanded ? null : 6,
+            overflow: _descExpanded
+                ? TextOverflow.visible
+                : TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              height: 1.6,
+              color: const Color(0xFF3B4250),
+            ),
+          ),
           if (text.length > 280)
             GestureDetector(
               onTap: () => setState(() => _descExpanded = !_descExpanded),
               child: Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(_descExpanded ? 'Show less' : 'Read more',
-                    style: GoogleFonts.inter(
-                        fontSize: 14, fontWeight: FontWeight.w500, color: _blue)),
+                child: Text(
+                  _descExpanded ? 'Show less' : 'Read more',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: _blue,
+                  ),
+                ),
               ),
             ),
         ],
@@ -1046,13 +1264,23 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                 child: Icon(icon, size: 17, color: fg),
               ),
               const SizedBox(height: 10),
-              Text(title,
-                  style: GoogleFonts.inter(
-                      fontSize: 13.5, fontWeight: FontWeight.w700, color: _ink)),
+              Text(
+                title,
+                style: GoogleFonts.inter(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: _ink,
+                ),
+              ),
               const SizedBox(height: 3),
-              Text(sub,
-                  style: GoogleFonts.inter(
-                      fontSize: 11.5, height: 1.3, color: _muted)),
+              Text(
+                sub,
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  height: 1.3,
+                  color: _muted,
+                ),
+              ),
             ],
           ),
         );
@@ -1067,25 +1295,47 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              tile(const Color(0xFFD9F7E5), const Color(0xFF1F8A4C),
-                  LucideIcons.check, '100% Refund', '7 or more days before check-in'),
+              tile(
+                const Color(0xFFD9F7E5),
+                const Color(0xFF1F8A4C),
+                LucideIcons.check,
+                '100% Refund',
+                '7 or more days before check-in',
+              ),
               const SizedBox(width: 10),
-              tile(const Color(0xFFFFF0C9), const Color(0xFFC98A00),
-                  LucideIcons.clock, '50% Refund', '3 to 6 days before check-in'),
+              tile(
+                const Color(0xFFFFF0C9),
+                const Color(0xFFC98A00),
+                LucideIcons.clock,
+                '50% Refund',
+                '3 to 6 days before check-in',
+              ),
               const SizedBox(width: 10),
-              tile(const Color(0xFFFFDDDD), Colors.red.shade600, LucideIcons.x,
-                  'No Refund', 'Less than 72 hours before check-in'),
+              tile(
+                const Color(0xFFFFDDDD),
+                Colors.red.shade600,
+                LucideIcons.x,
+                'No Refund',
+                'Less than 72 hours before check-in',
+              ),
             ],
           ),
           const SizedBox(height: 18),
           Text(
-              'Check-in time: ${_time(p.checkInTime)}, Check-out time: ${_time(p.checkOutTime)}',
-              style: GoogleFonts.inter(fontSize: 13, color: _muted)),
+            p.isEventVenue
+                ? 'Event slots: ${eventSlots(p).values.join(', ')}'
+                : 'Check-in time: ${_time(p.checkInTime)}, Check-out time: ${_time(p.checkOutTime)}',
+            style: GoogleFonts.inter(fontSize: 13, color: _muted),
+          ),
           const SizedBox(height: 8),
           Text(
-              'Refunds go back to the original payment method and take 8-10 business days to credit after approval. The platform convenience fee and payment gateway charges are non-refundable.',
-              style: GoogleFonts.inter(
-                  fontSize: 13, height: 1.5, color: const Color(0xFF3B4250))),
+            'Refunds go back to the original payment method and take 8-10 business days to credit after approval. The platform convenience fee and payment gateway charges are non-refundable.',
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              height: 1.5,
+              color: const Color(0xFF3B4250),
+            ),
+          ),
         ],
       ),
     );
@@ -1102,7 +1352,15 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
       (groups[cat] ??= []).add(parts.first);
     }
     if (groups.length < 2) return const SizedBox.shrink();
-    const order = ['Exterior', 'Living area', 'Bedroom', 'Kitchen', 'Bathroom', 'Balcony', 'Other'];
+    const order = [
+      'Exterior',
+      'Living area',
+      'Bedroom',
+      'Kitchen',
+      'Bathroom',
+      'Balcony',
+      'Other',
+    ];
     final names = groups.keys.toList()
       ..sort((a, b) {
         int i(String x) => order.indexOf(x) == -1 ? 99 : order.indexOf(x);
@@ -1164,7 +1422,8 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                       children: [
                         ClipRRect(
                           borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(13)),
+                            top: Radius.circular(13),
+                          ),
                           child: SizedBox(
                             height: 140,
                             width: double.infinity,
@@ -1172,9 +1431,10 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                               fit: StackFit.expand,
                               children: [
                                 PropertyImage(
-                                    imageUrl: list.first,
-                                    width: double.infinity,
-                                    height: 140),
+                                  imageUrl: list.first,
+                                  width: double.infinity,
+                                  height: 140,
+                                ),
                                 DecoratedBox(
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
@@ -1193,29 +1453,39 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                                   top: 10,
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 3),
+                                      horizontal: 10,
+                                      vertical: 3,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: Colors.black
-                                          .withValues(alpha: 0.55),
-                                      borderRadius: const BorderRadius.horizontal(
-                                          left: Radius.circular(6)),
+                                      color: Colors.black.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                      borderRadius:
+                                          const BorderRadius.horizontal(
+                                            left: Radius.circular(6),
+                                          ),
                                     ),
                                     child: Text(
-                                        '${list.length} ${list.length == 1 ? 'photo' : 'photos'}',
-                                        style: GoogleFonts.inter(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.white)),
+                                      '${list.length} ${list.length == 1 ? 'photo' : 'photos'}',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white,
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 Positioned(
                                   left: 12,
                                   bottom: 10,
-                                  child: Text(name,
-                                      style: GoogleFonts.inter(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white)),
+                                  child: Text(
+                                    name,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -1227,24 +1497,34 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                  '•  ${list.length} ${list.length == 1 ? 'photo' : 'photos'} of the ${name.toLowerCase()}.',
-                                  style: GoogleFonts.inter(
-                                      fontSize: 12, color: _muted)),
+                                '•  ${list.length} ${list.length == 1 ? 'photo' : 'photos'} of the ${name.toLowerCase()}.',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  color: _muted,
+                                ),
+                              ),
                               if (inc.isNotEmpty) ...[
                                 const SizedBox(height: 3),
-                                Text('•  Includes $inc.',
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.inter(
-                                        fontSize: 12, color: _muted)),
+                                Text(
+                                  '•  Includes $inc.',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    color: _muted,
+                                  ),
+                                ),
                               ],
                               const SizedBox(height: 8),
                               Text(
-                                  list.length > 1
-                                      ? '+${list.length - 1} more photos'
-                                      : 'View photo',
-                                  style: GoogleFonts.inter(
-                                      fontSize: 12, color: _blue)),
+                                list.length > 1
+                                    ? '+${list.length - 1} more photos'
+                                    : 'View photo',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  color: _blue,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -1286,15 +1566,22 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
             GestureDetector(
               onTap: _showAllAmenities,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 11,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: const Color(0xFFCFCFCF)),
                 ),
-                child: Text('Show all ${p.amenities.length} Amenities',
-                    style: GoogleFonts.inter(
-                        fontSize: 14, fontWeight: FontWeight.w500, color: _ink)),
+                child: Text(
+                  'Show all ${p.amenities.length} Amenities',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: _ink,
+                  ),
+                ),
               ),
             ),
           ],
@@ -1327,10 +1614,14 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
   /// YouTube Short / long video, the uploaded clip and the virtual tour: each opens outside the app.
   Widget _videosSection() {
     final items = <List<String>>[
-      if ((p.youtubeShortUrl ?? '').isNotEmpty) ['Watch the short', p.youtubeShortUrl!],
-      if ((p.youtubeLongUrl ?? '').isNotEmpty) ['Watch the video tour', p.youtubeLongUrl!],
-      if ((p.videoUrl ?? '').isNotEmpty) ['Play the property video', p.videoUrl!],
-      if ((p.virtualTourLink ?? '').isNotEmpty) ['Take the virtual tour', p.virtualTourLink!],
+      if ((p.youtubeShortUrl ?? '').isNotEmpty)
+        ['Watch the short', p.youtubeShortUrl!],
+      if ((p.youtubeLongUrl ?? '').isNotEmpty)
+        ['Watch the video tour', p.youtubeLongUrl!],
+      if ((p.videoUrl ?? '').isNotEmpty)
+        ['Play the property video', p.videoUrl!],
+      if ((p.virtualTourLink ?? '').isNotEmpty)
+        ['Take the virtual tour', p.virtualTourLink!],
     ];
     if (items.isEmpty) return const SizedBox.shrink();
     return _sectionShell(
@@ -1355,17 +1646,30 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                       width: 44,
                       height: 44,
                       decoration: const BoxDecoration(
-                          color: _ink, shape: BoxShape.circle),
-                      child: const Icon(LucideIcons.play,
-                          size: 18, color: Colors.white),
+                        color: _ink,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        LucideIcons.play,
+                        size: 18,
+                        color: Colors.white,
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
-                      child: Text(it[0],
-                          style: GoogleFonts.inter(
-                              fontSize: 15, fontWeight: FontWeight.w600)),
+                      child: Text(
+                        it[0],
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                    const Icon(LucideIcons.externalLink, size: 18, color: _muted),
+                    const Icon(
+                      LucideIcons.externalLink,
+                      size: 18,
+                      color: _muted,
+                    ),
                   ],
                 ),
               ),
@@ -1378,11 +1682,23 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
   Widget _servicesSection() {
     final rows = <List<dynamic>>[
       if (p.hasTaxi)
-        [LucideIcons.car, 'Taxi service available', 'Taxi or transportation assistance is available at this property (charges may apply).'],
+        [
+          LucideIcons.car,
+          'Taxi service available',
+          'Taxi or transportation assistance is available at this property (charges may apply).',
+        ],
       if (p.hasCook)
-        [LucideIcons.chefHat, 'Personal cook', 'Home-cooked meals by a cook${(p.cookPrice ?? 0) > 0 ? ' at ${CurrencyFormatter.whole(p.cookPrice)} per day' : ''}.'],
+        [
+          LucideIcons.chefHat,
+          'Personal cook',
+          'Home-cooked meals by a cook${(p.cookPrice ?? 0) > 0 ? ' at ${CurrencyFormatter.whole(p.cookPrice)} per day' : ''}.',
+        ],
       if (p.hasSelfCook)
-        [LucideIcons.utensils, 'Kitchen for guests', 'Guests can use the kitchen to prepare their own meals (free, included).'],
+        [
+          LucideIcons.utensils,
+          'Kitchen for guests',
+          'Guests can use the kitchen to prepare their own meals (free, included).',
+        ],
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
     return _sectionShell(
@@ -1409,13 +1725,22 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(r[1] as String,
-                            style: GoogleFonts.inter(
-                                fontSize: 15, fontWeight: FontWeight.w600)),
+                        Text(
+                          r[1] as String,
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         const SizedBox(height: 2),
-                        Text(r[2] as String,
-                            style: GoogleFonts.inter(
-                                fontSize: 12.5, height: 1.4, color: _muted)),
+                        Text(
+                          r[2] as String,
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            height: 1.4,
+                            color: _muted,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1441,15 +1766,22 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                        child: Text(r.key,
-                            style: GoogleFonts.inter(
-                                fontSize: 13.5, color: _muted))),
+                      child: Text(
+                        r.key,
+                        style: GoogleFonts.inter(fontSize: 13.5, color: _muted),
+                      ),
+                    ),
                     const SizedBox(width: 12),
                     Flexible(
-                        child: Text(r.value,
-                            textAlign: TextAlign.right,
-                            style: GoogleFonts.inter(
-                                fontSize: 13.5, fontWeight: FontWeight.w600))),
+                      child: Text(
+                        r.value,
+                        textAlign: TextAlign.right,
+                        style: GoogleFonts.inter(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1475,12 +1807,19 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('•  ',
-                      style: GoogleFonts.inter(fontSize: 14, color: _muted)),
+                  Text(
+                    '•  ',
+                    style: GoogleFonts.inter(fontSize: 14, color: _muted),
+                  ),
                   Expanded(
-                    child: Text(l,
-                        style: GoogleFonts.inter(
-                            fontSize: 13.5, height: 1.45, color: const Color(0xFF3B4250))),
+                    child: Text(
+                      l,
+                      style: GoogleFonts.inter(
+                        fontSize: 13.5,
+                        height: 1.45,
+                        color: const Color(0xFF3B4250),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -1506,10 +1845,14 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
   /// details the host entered (same sections as the website, nothing invented).
   Widget _exploreStaySection() {
     final who = p.isCommercial ? 'staff' : 'guests';
-    final place = [p.city, p.state].where((e) => e.trim().isNotEmpty).join(', ');
+    final place = [
+      p.city,
+      p.state,
+    ].where((e) => e.trim().isNotEmpty).join(', ');
     final type = p.propertyType.trim().replaceAll('_', ' ').toLowerCase();
     final intro = StringBuffer(
-        '${p.title} is ${type.isEmpty ? 'a property' : 'a $type'}${place.isEmpty ? '' : ' in $place'}');
+      '${p.title} is ${type.isEmpty ? 'a property' : 'a $type'}${place.isEmpty ? '' : ' in $place'}',
+    );
     if (p.maxGuests > 0) intro.write(', hosting up to ${p.maxGuests} $who');
     if (p.areaSqft > 0) intro.write(', across ${p.areaSqft.round()} sq.ft');
     intro.write('.');
@@ -1524,25 +1867,32 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
       sections.add(MapEntry(p.isEventVenue ? 'The venue' : 'The space', space));
     }
     if (p.amenities.isNotEmpty) {
-      sections.add(MapEntry(
-          'Amenities and facilities', p.amenities.map(amenityLabel).toList()));
+      sections.add(
+        MapEntry(
+          'Amenities and facilities',
+          p.amenities.map(amenityLabel).toList(),
+        ),
+      );
     }
     final food = <String>[
       if (p.hasCook)
         'A personal cook is available for home-cooked meals${(p.cookPrice ?? 0) > 0 ? ' (₹${p.cookPrice!.round()} per day)' : ''}.',
       if (p.hasSelfCook)
         'Guests can use the kitchen to prepare their own meals, free of charge.',
-      if ((p.vegPrice ?? 0) > 0) 'Veg plates from ₹${p.vegPrice!.round()} per plate.',
+      if ((p.vegPrice ?? 0) > 0)
+        'Veg plates from ₹${p.vegPrice!.round()} per plate.',
       if ((p.nonVegPrice ?? 0) > 0)
         'Non-veg plates from ₹${p.nonVegPrice!.round()} per plate.',
     ];
     if (food.isNotEmpty) sections.add(MapEntry('Food', food));
 
     final stay = <String>[
-      if (p.checkInTime.trim().isNotEmpty)
+      if (!p.isEventVenue && p.checkInTime.trim().isNotEmpty)
         'Check-in from ${_clockLabel(p.checkInTime)}.',
-      if (p.checkOutTime.trim().isNotEmpty)
+      if (!p.isEventVenue && p.checkOutTime.trim().isNotEmpty)
         'Check-out by ${_clockLabel(p.checkOutTime)}.',
+      if (p.isEventVenue)
+        for (final slot in eventSlots(p).values) slot,
       if (p.minimumStayDays > 1) 'Minimum stay: ${p.minimumStayLabel}.',
       p.petFriendly
           ? 'Pets are welcome.'
@@ -1562,11 +1912,13 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
           .toList();
       if (rules.isNotEmpty) sections.add(MapEntry('House rules', rules));
     }
-    sections.add(const MapEntry('Cancellation and refunds', [
-      '100% refund if you cancel 7 or more days before check-in.',
-      '50% refund if you cancel 3 to 6 days before check-in.',
-      'No refund if you cancel within 3 days of check-in.',
-    ]));
+    sections.add(
+      const MapEntry('Cancellation and refunds', [
+        '100% refund if you cancel 7 or more days before check-in.',
+        '50% refund if you cancel 3 to 6 days before check-in.',
+        'No refund if you cancel within 3 days of check-in.',
+      ]),
+    );
     if (p.nearbyPlaces.isNotEmpty) {
       sections.add(MapEntry('Nearby', p.nearbyPlaces));
     }
@@ -1576,7 +1928,8 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
       child: Container(
         decoration: const BoxDecoration(
           border: Border.symmetric(
-              horizontal: BorderSide(color: Color(0xFFE3E3E3))),
+            horizontal: BorderSide(color: Color(0xFFE3E3E3)),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1589,7 +1942,8 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                 child: Row(
                   children: [
                     Expanded(
-                        child: Text('Explore Your Stay', style: _serif(22))),
+                      child: Text('Explore Your Stay', style: _serif(22)),
+                    ),
                     AnimatedRotation(
                       turns: _stayOpen ? 0.5 : 0,
                       duration: const Duration(milliseconds: 180),
@@ -1605,18 +1959,24 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(intro.toString(),
-                        style: GoogleFonts.inter(
-                            fontSize: 13.5,
-                            height: 1.5,
-                            color: const Color(0xFF3B4250))),
+                    Text(
+                      intro.toString(),
+                      style: GoogleFonts.inter(
+                        fontSize: 13.5,
+                        height: 1.5,
+                        color: const Color(0xFF3B4250),
+                      ),
+                    ),
                     for (final s in sections) ...[
                       const SizedBox(height: 16),
-                      Text(s.key.toUpperCase(),
-                          style: GoogleFonts.inter(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: _ink)),
+                      Text(
+                        s.key.toUpperCase(),
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _ink,
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       for (final line in s.value)
                         Padding(
@@ -1624,15 +1984,22 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('•  ',
-                                  style: GoogleFonts.inter(
-                                      fontSize: 13.5, color: _muted)),
+                              Text(
+                                '•  ',
+                                style: GoogleFonts.inter(
+                                  fontSize: 13.5,
+                                  color: _muted,
+                                ),
+                              ),
                               Expanded(
-                                child: Text(line,
-                                    style: GoogleFonts.inter(
-                                        fontSize: 13.5,
-                                        height: 1.45,
-                                        color: const Color(0xFF3B4250))),
+                                child: Text(
+                                  line,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 13.5,
+                                    height: 1.45,
+                                    color: const Color(0xFF3B4250),
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -1652,29 +2019,35 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
     final qa = <List<String>>[
       [
         'What type of property is ${p.title}?',
-        '${p.title} is a $cat in ${p.city}, ${p.state}.'
+        '${p.title} is a $cat in ${p.city}, ${p.state}.',
       ],
       [
         'How many guests can stay at ${p.title}?',
-        'Up to ${p.maxGuests} ${p.participantLabel}${p.areaSqft > 0 ? ' in ${p.areaSqft.round()} sq.ft' : ''}.'
+        'Up to ${p.maxGuests} ${p.participantLabel}${p.areaSqft > 0 ? ' in ${p.areaSqft.round()} sq.ft' : ''}.',
       ],
       [
         'What is the starting price per ${p.pricingUnitLabel}?',
-        'Prices start at ${CurrencyFormatter.whole(p.customerDisplayPrice)} ${p.pricingUnitSuffix.trim()} plus taxes.'
+        'Prices start at ${CurrencyFormatter.whole(p.customerDisplayPrice)} ${p.pricingUnitSuffix.trim()} plus taxes.',
       ],
-      [
-        'What are the check-in and check-out times?',
-        'Check-in is at ${_time(p.checkInTime)} and check-out is at ${_time(p.checkOutTime)}.'
-      ],
+      if (p.isEventVenue)
+        [
+          'What are the booking slots?',
+          '${eventSlots(p).values.join(', ')}. Choose one slot for your event date.',
+        ]
+      else
+        [
+          'What are the check-in and check-out times?',
+          'Check-in is at ${_time(p.checkInTime)} and check-out is at ${_time(p.checkOutTime)}.',
+        ],
       [
         'Is instant booking available?',
         p.isInstantBook
             ? 'Yes. Your booking is confirmed as soon as you pay.'
-            : 'The host confirms each request within 24 hours; you pay after approval.'
+            : 'The host confirms each request within 24 hours; you pay after approval.',
       ],
       [
         'Where is ${p.title} located?',
-        '${visibleAddress(p, loggedIn: context.read<AuthProvider>().isAuthenticated)}.'
+        '${visibleAddress(p, loggedIn: context.read<AuthProvider>().isAuthenticated)}.',
       ],
     ];
     return _sectionShell(
@@ -1683,19 +2056,30 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
         children: [
           for (final item in qa)
             Theme(
-              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              data: Theme.of(
+                context,
+              ).copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
                 tilePadding: EdgeInsets.zero,
                 childrenPadding: const EdgeInsets.only(bottom: 12),
-                title: Text(item[0],
-                    style: GoogleFonts.inter(
-                        fontSize: 14.5, fontWeight: FontWeight.w600)),
+                title: Text(
+                  item[0],
+                  style: GoogleFonts.inter(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 children: [
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(item[1],
-                        style: GoogleFonts.inter(
-                            fontSize: 13.5, height: 1.5, color: _muted)),
+                    child: Text(
+                      item[1],
+                      style: GoogleFonts.inter(
+                        fontSize: 13.5,
+                        height: 1.5,
+                        color: _muted,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -1708,38 +2092,61 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
   /// "Great for" cards worked out from what the host filled in, like the website.
   Widget _greatForSection() {
     final amenities = p.amenities.map((a) => a.toLowerCase()).toList();
-    final text =
-        '${p.title} ${p.description} ${p.propertyType}'.toLowerCase();
+    final text = '${p.title} ${p.description} ${p.propertyType}'.toLowerCase();
     bool has(List<String> words) =>
-        amenities.any((a) => words.any(a.contains)) ||
-        words.any(text.contains);
+        amenities.any((a) => words.any(a.contains)) || words.any(text.contains);
     final items = <List<dynamic>>[];
     if (p.isEventVenue) {
-      items.add([LucideIcons.partyPopper, 'Celebrations',
-        'Weddings, parties and get-togethers']);
+      items.add([
+        LucideIcons.partyPopper,
+        'Celebrations',
+        'Weddings, parties and get-togethers',
+      ]);
     }
     if (p.isCommercial) {
       items.add([LucideIcons.laptop, 'Work', 'A space to focus and meet']);
     }
-    if (has(['view', 'lake', 'hill', 'mountain', 'valley', 'sunset', 'garden'])) {
-      items.add([LucideIcons.mountain, 'View', 'Surroundings worth waking up to']);
+    if (has([
+      'view',
+      'lake',
+      'hill',
+      'mountain',
+      'valley',
+      'sunset',
+      'garden',
+    ])) {
+      items.add([
+        LucideIcons.mountain,
+        'View',
+        'Surroundings worth waking up to',
+      ]);
     }
     if (p.petFriendly) {
-      items.add([LucideIcons.pawPrint, 'Pets', 'Your furry friends are welcome']);
+      items.add([
+        LucideIcons.pawPrint,
+        'Pets',
+        'Your furry friends are welcome',
+      ]);
     }
     if (has(['kids', 'play', 'swing', 'family', 'pool'])) {
       items.add([LucideIcons.baby, 'Kids', 'Space for little ones to enjoy']);
     }
     if (p.maxGuests >= 8) {
-      items.add([LucideIcons.users, 'Groups',
-        'Comfortable for up to ${p.maxGuests} guests']);
+      items.add([
+        LucideIcons.users,
+        'Groups',
+        'Comfortable for up to ${p.maxGuests} guests',
+      ]);
     }
     if (!p.isCommercial && has(['wifi', 'workspace', 'desk'])) {
       items.add([LucideIcons.laptop, 'Work', 'Fast WiFi for a workation']);
     }
     if (has(['design', 'architect', 'heritage', 'luxury', 'bungalow'])) {
-      items.add([LucideIcons.building2, 'Design',
-        "Interiors you'll want to photograph"]);
+      items.add([
+        LucideIcons.building2,
+        'Design',
+        "Interiors you'll want to photograph",
+      ]);
     }
     final shown = items.take(4).toList();
     if (shown.isEmpty) return const SizedBox.shrink();
@@ -1748,9 +2155,14 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Great for:',
-              style: GoogleFonts.inter(
-                  fontSize: 14, fontWeight: FontWeight.w700, color: _ink)),
+          Text(
+            'Great for:',
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: _ink,
+            ),
+          ),
           const SizedBox(height: 10),
           for (final i in shown)
             Container(
@@ -1767,12 +2179,19 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                 children: [
                   Icon(i[0] as IconData, size: 20, color: _ink),
                   const SizedBox(height: 10),
-                  Text(i[1] as String,
-                      style: GoogleFonts.inter(
-                          fontSize: 15, fontWeight: FontWeight.w500, color: _ink)),
+                  Text(
+                    i[1] as String,
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: _ink,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(i[2] as String,
-                      style: GoogleFonts.inter(fontSize: 13, color: _muted)),
+                  Text(
+                    i[2] as String,
+                    style: GoogleFonts.inter(fontSize: 13, color: _muted),
+                  ),
                 ],
               ),
             ),
@@ -1793,45 +2212,50 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
 
     // Google Maps (Static Maps API) when a key is configured; OpenStreetMap otherwise.
     Widget googleMap(double zoom) => Image.network(
-          'https://maps.googleapis.com/maps/api/staticmap'
-          '?center=${p.latitude},${p.longitude}&zoom=${zoom.round()}'
-          '&size=640x460&scale=2&maptype=roadmap'
-          '${unlocked ? '&markers=color:red%7C${p.latitude},${p.longitude}' : ''}'
-          '&key=${AppConfig.googleMapsKey}',
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-          errorBuilder: (_, __, ___) =>
-              Container(color: const Color(0xFFEEF2EE)),
-        );
+      'https://maps.googleapis.com/maps/api/staticmap'
+      '?center=${p.latitude},${p.longitude}&zoom=${zoom.round()}'
+      '&size=640x460&scale=2&maptype=roadmap'
+      '${unlocked ? '&markers=color:red%7C${p.latitude},${p.longitude}' : ''}'
+      '&key=${AppConfig.googleMapsKey}',
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (_, __, ___) => Container(color: const Color(0xFFEEF2EE)),
+    );
 
     Widget osmMap(double zoom) => FlutterMap(
-          options: MapOptions(
-            initialCenter: LatLng(p.latitude, p.longitude),
-            initialZoom: zoom,
-            interactionOptions: InteractionOptions(
-                flags: unlocked
-                    ? InteractiveFlag.pinchZoom | InteractiveFlag.drag
-                    : InteractiveFlag.none),
-          ),
-          children: [
-            TileLayer(
-              urlTemplate: AppConfig.mapTileUrl,
-              userAgentPackageName: AppConfig.mapUserAgent,
-              subdomains: const ['a', 'b', 'c', 'd'],
-            ),
-            if (unlocked)
-              MarkerLayer(markers: [
-                Marker(
-                  point: LatLng(p.latitude, p.longitude),
-                  width: 40,
-                  height: 40,
-                  child: const Icon(Icons.location_on,
-                      size: 40, color: Color(0xFFE53935)),
+      options: MapOptions(
+        initialCenter: LatLng(p.latitude, p.longitude),
+        initialZoom: zoom,
+        interactionOptions: InteractionOptions(
+          flags: unlocked
+              ? InteractiveFlag.pinchZoom | InteractiveFlag.drag
+              : InteractiveFlag.none,
+        ),
+      ),
+      children: [
+        TileLayer(
+          urlTemplate: AppConfig.mapTileUrl,
+          userAgentPackageName: AppConfig.mapUserAgent,
+          subdomains: const ['a', 'b', 'c', 'd'],
+        ),
+        if (unlocked)
+          MarkerLayer(
+            markers: [
+              Marker(
+                point: LatLng(p.latitude, p.longitude),
+                width: 40,
+                height: 40,
+                child: const Icon(
+                  Icons.location_on,
+                  size: 40,
+                  color: Color(0xFFE53935),
                 ),
-              ]),
-          ],
-        );
+              ),
+            ],
+          ),
+      ],
+    );
 
     Widget map(double zoom) =>
         AppConfig.googleMapsKey.isNotEmpty ? googleMap(zoom) : osmMap(zoom);
@@ -1855,54 +2279,66 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                         'The map location is not available for this property yet.',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.inter(
-                            fontSize: 13.5, height: 1.45, color: _muted),
+                          fontSize: 13.5,
+                          height: 1.45,
+                          color: _muted,
+                        ),
                       ),
                     )
                   : unlocked
-                      ? map(15)
-                      : Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            ImageFiltered(
-                              imageFilter:
-                                  ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-                              child: map(11),
-                            ),
-                            Container(color: Colors.white.withValues(alpha: 0.4)),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 22),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    width: 42,
-                                    height: 42,
-                                    decoration: const BoxDecoration(
-                                        color: _ink, shape: BoxShape.circle),
-                                    child: const Icon(LucideIcons.lock,
-                                        size: 19, color: Colors.white),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text('Exact location unlocks after booking',
-                                      textAlign: TextAlign.center,
-                                      style: GoogleFonts.inter(
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: _ink)),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                      loggedIn
-                                          ? 'Once your booking is confirmed, the exact pin appears here.'
-                                          : 'Log in and confirm a booking to see the exact pin.',
-                                      textAlign: TextAlign.center,
-                                      style: GoogleFonts.inter(
-                                          fontSize: 12.5, color: _ink)),
-                                ],
-                              ),
-                            ),
-                          ],
+                  ? map(15)
+                  : Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ImageFiltered(
+                          imageFilter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+                          child: map(11),
                         ),
+                        Container(color: Colors.white.withValues(alpha: 0.4)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 22),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: const BoxDecoration(
+                                  color: _ink,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  LucideIcons.lock,
+                                  size: 19,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Exact location unlocks after booking',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.inter(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: _ink,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                loggedIn
+                                    ? 'Once your booking is confirmed, the exact pin appears here.'
+                                    : 'Log in and confirm a booking to see the exact pin.',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  color: _ink,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
           if (p.nearbyPlaces.isNotEmpty) ...[
@@ -1910,20 +2346,27 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
-                  color: _ink, borderRadius: BorderRadius.circular(999)),
-              child: Text('Nearby Attractions',
-                  style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white)),
+                color: _ink,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                'Nearby Attractions',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
             ),
             const SizedBox(height: 10),
             for (final place in p.nearbyPlaces)
               Container(
                 width: double.infinity,
                 margin: const EdgeInsets.only(bottom: 8),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: const Color(0xFFE3E3E3)),
@@ -1933,8 +2376,10 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                     const Icon(LucideIcons.mapPin, size: 15, color: _muted),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(place,
-                          style: GoogleFonts.inter(fontSize: 14, color: _ink)),
+                      child: Text(
+                        place,
+                        style: GoogleFonts.inter(fontSize: 14, color: _ink),
+                      ),
                     ),
                   ],
                 ),
@@ -1944,19 +2389,29 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
           Text(
             unlocked
                 ? (p.address.isNotEmpty && loggedIn
-                    ? p.address
-                    : '${p.city}, ${p.state}')
+                      ? p.address
+                      : '${p.city}, ${p.state}')
                 : '${[p.city, p.state].where((e) => e.trim().isNotEmpty).join(', ')}. The full address and directions are shared once your booking is confirmed.',
-            style: GoogleFonts.inter(fontSize: 13.5, height: 1.5, color: _muted),
+            style: GoogleFonts.inter(
+              fontSize: 13.5,
+              height: 1.5,
+              color: _muted,
+            ),
           ),
           if (unlocked && hasPoint) ...[
             const SizedBox(height: 6),
             GestureDetector(
               onTap: () => _open(
-                  'https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}'),
-              child: Text('Open in Google Maps',
-                  style: GoogleFonts.inter(
-                      fontSize: 14, fontWeight: FontWeight.w600, color: _blue)),
+                'https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}',
+              ),
+              child: Text(
+                'Open in Google Maps',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: _blue,
+                ),
+              ),
             ),
           ],
         ],
@@ -1971,8 +2426,10 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Famous places near this property',
-              style: GoogleFonts.inter(fontSize: 12.5, color: _muted)),
+          Text(
+            'Famous places near this property',
+            style: GoogleFonts.inter(fontSize: 12.5, color: _muted),
+          ),
           const SizedBox(height: 12),
           for (final place in p.nearbyPlaces)
             Container(
@@ -1985,11 +2442,17 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.mapPin, size: 16, color: Color(0xFF1F8A4C)),
+                  const Icon(
+                    LucideIcons.mapPin,
+                    size: 16,
+                    color: Color(0xFF1F8A4C),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(place,
-                        style: GoogleFonts.inter(fontSize: 14, color: _ink)),
+                    child: Text(
+                      place,
+                      style: GoogleFonts.inter(fontSize: 14, color: _ink),
+                    ),
                   ),
                 ],
               ),
@@ -2041,7 +2504,9 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
       return const SizedBox.shrink();
     }
     final options = [if (veg > 0) true, if (nonVeg > 0) false];
-    final isVeg = options.isEmpty ? true : (options.contains(_vegMeal) ? _vegMeal : options.first);
+    final isVeg = options.isEmpty
+        ? true
+        : (options.contains(_vegMeal) ? _vegMeal : options.first);
     final price = isVeg ? veg : nonVeg;
     Map<String, dynamic>? pkg;
     for (final e in p.packages) {
@@ -2063,35 +2528,44 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
     }
 
     Widget itemRow(MapEntry<String, dynamic> e) => Padding(
-          padding: const EdgeInsets.only(bottom: 11),
-          child: Row(
-            children: [
-              const Icon(LucideIcons.circleCheck, size: 18, color: _ink),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(e.key,
-                    style: GoogleFonts.inter(fontSize: 13.5, color: _ink)),
-              ),
-              Text('x${(e.value as num).round()}',
-                  style: GoogleFonts.inter(fontSize: 11.5, color: _muted)),
-            ],
+      padding: const EdgeInsets.only(bottom: 11),
+      child: Row(
+        children: [
+          const Icon(LucideIcons.circleCheck, size: 18, color: _ink),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              e.key,
+              style: GoogleFonts.inter(fontSize: 13.5, color: _ink),
+            ),
           ),
-        );
+          Text(
+            'x${(e.value as num).round()}',
+            style: GoogleFonts.inter(fontSize: 11.5, color: _muted),
+          ),
+        ],
+      ),
+    );
 
     Widget bullet(String t) => Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('•  ', style: GoogleFonts.inter(fontSize: 13, color: _muted)),
-              Expanded(
-                child: Text(t,
-                    style: GoogleFonts.inter(
-                        fontSize: 12.5, height: 1.4, color: const Color(0xFF3B4250))),
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('•  ', style: GoogleFonts.inter(fontSize: 13, color: _muted)),
+          Expanded(
+            child: Text(
+              t,
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                height: 1.4,
+                color: const Color(0xFF3B4250),
               ),
-            ],
+            ),
           ),
-        );
+        ],
+      ),
+    );
 
     Widget pill(bool v, double amount) {
       final active = isVeg == v;
@@ -2118,22 +2592,32 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                 ),
                 child: Center(
                   child: Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: dot,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
-              Text(v ? 'Veg' : 'Non-Veg',
-                  style: GoogleFonts.inter(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: active ? Colors.white : _ink)),
+              Text(
+                v ? 'Veg' : 'Non-Veg',
+                style: GoogleFonts.inter(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: active ? Colors.white : _ink,
+                ),
+              ),
               const SizedBox(width: 8),
-              Text(CurrencyFormatter.whole(amount),
-                  style: GoogleFonts.inter(
-                      fontSize: 12.5,
-                      color: active ? Colors.white70 : _muted)),
+              Text(
+                CurrencyFormatter.whole(amount),
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  color: active ? Colors.white70 : _muted,
+                ),
+              ),
             ],
           ),
         ),
@@ -2154,7 +2638,11 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFFFBF1D6), Color(0xFFF7F7F7), Color(0xFFE1EFE6)],
+                colors: [
+                  Color(0xFFFBF1D6),
+                  Color(0xFFF7F7F7),
+                  Color(0xFFE1EFE6),
+                ],
               ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: const Color(0xFFD0D0D0)),
@@ -2170,10 +2658,12 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.asset('assets/images/meals-banner.webp',
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                Container(color: const Color(0xFF3A3A3A))),
+                        Image.asset(
+                          'assets/images/meals-banner.webp',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              Container(color: const Color(0xFF3A3A3A)),
+                        ),
                         DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
@@ -2181,7 +2671,7 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                               end: Alignment.bottomCenter,
                               colors: [
                                 Colors.transparent,
-                                Colors.black.withValues(alpha: 0.65)
+                                Colors.black.withValues(alpha: 0.65),
                               ],
                             ),
                           ),
@@ -2193,15 +2683,23 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                  options.isNotEmpty ? 'Choose your menu' : 'Home-style meals',
-                                  style: GoogleFonts.playfairDisplay(
-                                      fontSize: 20, color: Colors.white)),
+                                options.isNotEmpty
+                                    ? 'Choose your menu'
+                                    : 'Home-style meals',
+                                style: GoogleFonts.playfairDisplay(
+                                  fontSize: 20,
+                                  color: Colors.white,
+                                ),
+                              ),
                               Text(
-                                  options.isNotEmpty
-                                      ? 'Veg and non-veg plates'
-                                      : 'Cooked fresh at the property',
-                                  style: GoogleFonts.inter(
-                                      fontSize: 11.5, color: Colors.white)),
+                                options.isNotEmpty
+                                    ? 'Veg and non-veg plates'
+                                    : 'Cooked fresh at the property',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  color: Colors.white,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -2211,23 +2709,34 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                             bottom: 12,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 6),
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.95),
                                 borderRadius: BorderRadius.circular(999),
                               ),
-                              child: Text.rich(TextSpan(children: [
+                              child: Text.rich(
                                 TextSpan(
-                                    text: CurrencyFormatter.whole(price),
-                                    style: GoogleFonts.inter(
+                                  children: [
+                                    TextSpan(
+                                      text: CurrencyFormatter.whole(price),
+                                      style: GoogleFonts.inter(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
-                                        color: _ink)),
-                                TextSpan(
-                                    text: ' / plate',
-                                    style: GoogleFonts.inter(
-                                        fontSize: 10.5, color: _muted)),
-                              ])),
+                                        color: _ink,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: ' / plate',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 10.5,
+                                        color: _muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                       ],
@@ -2250,16 +2759,30 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: Column(children: [for (final e in left) itemRow(e)])),
+                      Expanded(
+                        child: Column(
+                          children: [for (final e in left) itemRow(e)],
+                        ),
+                      ),
                       const SizedBox(width: 16),
-                      Expanded(child: Column(children: [for (final e in right) itemRow(e)])),
+                      Expanded(
+                        child: Column(
+                          children: [for (final e in right) itemRow(e)],
+                        ),
+                      ),
                     ],
                   ),
                 ],
                 const SizedBox(height: 6),
                 if (options.isNotEmpty) bullet('Rates are per plate.'),
-                if (p.hasCook) bullet('Personal cook available for home-cooked meals. Rate: ${CurrencyFormatter.whole(p.cookPrice ?? 0)} per day.'),
-                if (p.hasSelfCook) bullet('Guests can use the kitchen facility to prepare their own meals (free, included).'),
+                if (p.hasCook)
+                  bullet(
+                    'Personal cook available for home-cooked meals. Rate: ${CurrencyFormatter.whole(p.cookPrice ?? 0)} per day.',
+                  ),
+                if (p.hasSelfCook)
+                  bullet(
+                    'Guests can use the kitchen facility to prepare their own meals (free, included).',
+                  ),
               ],
             ),
           ),
@@ -2287,7 +2810,11 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFFFBF1D6), Color(0xFFF7F7F7), Color(0xFFE1EFE6)],
+                colors: [
+                  Color(0xFFFBF1D6),
+                  Color(0xFFF7F7F7),
+                  Color(0xFFE1EFE6),
+                ],
               ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: const Color(0xFFD0D0D0)),
@@ -2303,10 +2830,12 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.asset('assets/images/hero/group-stay.webp',
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                Container(color: const Color(0xFF3A3A3A))),
+                        Image.asset(
+                          'assets/images/hero/group-stay.webp',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              Container(color: const Color(0xFF3A3A3A)),
+                        ),
                         DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
@@ -2314,7 +2843,7 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                               end: Alignment.bottomCenter,
                               colors: [
                                 Colors.transparent,
-                                Colors.black.withValues(alpha: 0.65)
+                                Colors.black.withValues(alpha: 0.65),
                               ],
                             ),
                           ),
@@ -2323,11 +2852,14 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                           left: 14,
                           bottom: 12,
                           child: Text(
-                              veg > 0 || nonVeg > 0
-                                  ? 'Choose your menu'
-                                  : 'Home-style meals',
-                              style: GoogleFonts.playfairDisplay(
-                                  fontSize: 20, color: Colors.white)),
+                            veg > 0 || nonVeg > 0
+                                ? 'Choose your menu'
+                                : 'Home-style meals',
+                            style: GoogleFonts.playfairDisplay(
+                              fontSize: 20,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -2338,8 +2870,7 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                   spacing: 10,
                   runSpacing: 8,
                   children: [
-                    if (veg > 0)
-                      _mealChip('Veg', veg, const Color(0xFF1F8A4C)),
+                    if (veg > 0) _mealChip('Veg', veg, const Color(0xFF1F8A4C)),
                     if (nonVeg > 0)
                       _mealChip('Non-Veg', nonVeg, Colors.red.shade600),
                   ],
@@ -2348,8 +2879,9 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: Text(
-                        'Personal cook available for home-cooked meals.',
-                        style: GoogleFonts.inter(fontSize: 12.5, color: _muted)),
+                      'Personal cook available for home-cooked meals.',
+                      style: GoogleFonts.inter(fontSize: 12.5, color: _muted),
+                    ),
                   ),
               ],
             ),
@@ -2379,19 +2911,30 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
             ),
             child: Center(
               child: Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+              ),
             ),
           ),
           const SizedBox(width: 8),
-          Text(label,
-              style: GoogleFonts.inter(
-                  fontSize: 13.5, fontWeight: FontWeight.w500, color: _ink)),
+          Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+              color: _ink,
+            ),
+          ),
           const SizedBox(width: 8),
-          Text(CurrencyFormatter.whole(price),
-              style: GoogleFonts.inter(
-                  fontSize: 13, fontWeight: FontWeight.w600, color: _ink)),
+          Text(
+            CurrencyFormatter.whole(price),
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: _ink,
+            ),
+          ),
         ],
       ),
     );
@@ -2424,13 +2967,20 @@ class PropertyWebBodyState extends State<PropertyWebBody> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(LucideIcons.phone, size: 17, color: Colors.white),
+                    const Icon(
+                      LucideIcons.phone,
+                      size: 17,
+                      color: Colors.white,
+                    ),
                     const SizedBox(width: 10),
-                    Text(p.hostPhone!,
-                        style: GoogleFonts.inter(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white)),
+                    Text(
+                      p.hostPhone!,
+                      style: GoogleFonts.inter(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -2494,7 +3044,9 @@ class _SheetFrame extends StatelessWidget {
                     width: 34,
                     height: 34,
                     decoration: const BoxDecoration(
-                        color: Color(0xFFF1F1F1), shape: BoxShape.circle),
+                      color: Color(0xFFF1F1F1),
+                      shape: BoxShape.circle,
+                    ),
                     child: const Icon(LucideIcons.x, size: 16, color: _ink),
                   ),
                 ),

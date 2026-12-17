@@ -106,6 +106,8 @@ class Property(BaseModel):
     # Property details
     area_sqft: int
     max_guests: int = 6
+    bedrooms: Optional[int] = Field(default=None, ge=0, le=50)
+    bathrooms: Optional[int] = Field(default=None, ge=0, le=50)
     has_units: bool = False
     units: List[PropertyUnit] = []
     
@@ -194,6 +196,8 @@ class PropertyCreate(BaseModel):
     nearby_places: List[str] = []
     area_sqft: int
     max_guests: int = 6
+    bedrooms: Optional[int] = Field(default=None, ge=0, le=50)
+    bathrooms: Optional[int] = Field(default=None, ge=0, le=50)
     has_units: bool = False
     units: List[PropertyUnit] = []
     price_per_night: Optional[float] = None
@@ -243,6 +247,8 @@ class PropertyUpdate(BaseModel):
     nearby_places: Optional[List[str]] = None
     area_sqft: Optional[int] = None
     max_guests: Optional[int] = None
+    bedrooms: Optional[int] = Field(default=None, ge=0, le=50)
+    bathrooms: Optional[int] = Field(default=None, ge=0, le=50)
     has_units: Optional[bool] = None
     units: Optional[List[PropertyUnit]] = None
     price_per_night: Optional[float] = None

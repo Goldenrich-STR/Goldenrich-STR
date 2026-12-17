@@ -1,57 +1,34 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/property_model.dart';
+import 'chat_guide.dart';
+import 'nova_talk.dart';
 import '../../providers/property_provider.dart';
-import '../../services/api_service.dart';
 import '../../utils/currency_formatter.dart';
 import '../shared/property_image.dart';
 import 'property_detail_screen.dart';
 
 const _ink = Color(0xFF1B1924);
-const _sparkColors = [Color(0xFF4285F4), Color(0xFF9B72CB), Color(0xFFD96570)];
+// X-Space360 green and gold
+const _sparkColors = [Color(0xFF0B6E4F), Color(0xFFB8962E), Color(0xFF083B2F)];
 
 /// The website's Gemini-style sparkle: blue, violet and rose.
+/// Nova's face.
 class AiSparkleIcon extends StatelessWidget {
   final double size;
-
   const AiSparkleIcon({super.key, this.size = 22});
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(painter: _SparklePainter()),
-    );
-  }
-}
-
-class _SparklePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / 24;
-    final path = Path()
-      ..moveTo(12 * s, 1.5 * s)
-      ..cubicTo(12.6 * s, 7.1 * s, 16.9 * s, 11.4 * s, 22.5 * s, 12 * s)
-      ..cubicTo(16.9 * s, 12.6 * s, 12.6 * s, 16.9 * s, 12 * s, 22.5 * s)
-      ..cubicTo(11.4 * s, 16.9 * s, 7.1 * s, 12.6 * s, 1.5 * s, 12 * s)
-      ..cubicTo(7.1 * s, 11.4 * s, 11.4 * s, 7.1 * s, 12 * s, 1.5 * s)
-      ..close();
-    final paint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: _sparkColors,
-        stops: [0, 0.55, 1],
-      ).createShader(Offset.zero & size);
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  Widget build(BuildContext context) => ClipOval(
+        child: Image.asset('assets/images/chatbot/bot.png',
+            width: size, height: size, fit: BoxFit.cover),
+      );
 }
 
 class _Flow {
@@ -303,9 +280,12 @@ class _Msg {
   final String text;
   final List<List<String>> options;
   final List<PropertyModel> properties;
+  final List<GuideOption> guides;
 
   const _Msg(this.fromUser, this.text,
-      {this.options = const [], this.properties = const []});
+      {this.options = const [],
+      this.properties = const [],
+      this.guides = const []});
 }
 
 class AssistantChatSheet extends StatefulWidget {
@@ -322,8 +302,8 @@ class _AssistantChatSheetState extends State<AssistantChatSheet> {
   bool _thinking = false;
 
   static const _prompts = [
-    ['Find a villa for a weekend', 'Suggestions with photo and price'],
-    ['Show co-working spaces', 'Desks, cabins and meeting rooms'],
+    ['Help me find a space', 'Just tap your choices, no typing'],
+    ['Ask about X-Space360', 'Booking, refunds, hosting and more'],
     ['How does booking work?', 'Search, request and payment steps'],
     ['Cancellation and refund policy', 'Percentages, timelines and how to cancel'],
   ];
@@ -514,6 +494,73 @@ class _AssistantChatSheetState extends State<AssistantChatSheet> {
     _scrollDown();
   }
 
+  List<PropertyModel> _listings = [];
+  DateTime? _listingsAt;
+
+  List<TalkCategory>? _bank;
+
+  Future<List<TalkCategory>> _loadBank() async => _bank ??= parseBank(jsonDecode(
+          await rootBundle.loadString('assets/data/nova_questions.json'))
+      as Map<String, dynamic>);
+
+  /// One tapped step: a topic question, a property question or the guided
+  /// search, whose listings are re-read every 5 minutes.
+  Future<void> _openGuide(String label, Map<String, dynamic> state) async {
+    if (_thinking) return;
+    final provider = context.read<PropertyProvider>();
+    setState(() {
+      _messages.add(_Msg(true, label));
+      _thinking = true;
+    });
+    _scrollDown();
+    GuideReply reply;
+    try {
+      if (state['about'] != null) {
+        final property = await provider.getProperty(state['about'] as String);
+        reply = property == null
+            ? const GuideReply('I could not open that property just now.',
+                options: [GuideOption('Start over', {})])
+            : propertyReply(property, state);
+      } else if (state['topic'] != null) {
+        reply = topicReply(await _loadBank(), state);
+      } else if (state['topics'] == true) {
+        reply = topicsReply(await _loadBank());
+      } else {
+        final stale = _listingsAt == null ||
+            DateTime.now().difference(_listingsAt!) > const Duration(minutes: 5);
+        if (stale) {
+          _listings = await provider.fetchAllListings();
+          _listingsAt = DateTime.now();
+        }
+        reply = withAbout(guideReply(state, _listings));
+      }
+    } catch (_) {
+      reply = const GuideReply('Something went wrong. Please try again.',
+          options: [GuideOption('Start over', {})]);
+    }
+    if (!mounted) return;
+    setState(() {
+      _thinking = false;
+      _messages.add(_Msg(false, reply.text,
+          properties: reply.properties, guides: reply.options));
+    });
+    _scrollDown();
+  }
+
+  Widget _chip(String label, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: const Color(0xFF9CC3B3)),
+          ),
+          child: Text(label,
+              style: GoogleFonts.inter(fontSize: 12.5, color: _ink)),
+        ),
+      );
+
   void _openFlow(String label, String next) {
     final flow = _flows[next];
     if (flow == null) return;
@@ -627,24 +674,31 @@ class _AssistantChatSheetState extends State<AssistantChatSheet> {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final empty = _messages.isEmpty;
+    // Almost the full page: it starts just below the status bar, so the chat
+    // never sits low with the page showing above it, and the keyboard pushes
+    // it up instead of covering it.
+    final height = media.size.height -
+        media.padding.top -
+        media.viewInsets.bottom -
+        8;
     return Padding(
-      padding: EdgeInsets.fromLTRB(14, 0, 14, 14 + media.viewInsets.bottom),
+      padding: EdgeInsets.only(top: 8, bottom: media.viewInsets.bottom),
       child: Container(
-        constraints: BoxConstraints(maxHeight: media.size.height * 0.86),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-        decoration: BoxDecoration(
+        height: height,
+        padding: EdgeInsets.fromLTRB(
+            16, 14, 16, media.viewInsets.bottom > 0 ? 12 : 12 + media.padding.bottom),
+        decoration: const BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
                 const AiSparkleIcon(size: 20),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('X-Space360 Assistant',
+                  child: Text('Nova · X-Space360',
                       style: GoogleFonts.inter(
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
@@ -659,13 +713,17 @@ class _AssistantChatSheetState extends State<AssistantChatSheet> {
                     ),
                   ),
                 GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: () => Navigator.pop(context),
-                  child: const Icon(LucideIcons.x, size: 20, color: _ink),
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(LucideIcons.x, size: 22, color: _ink),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 14),
-            Flexible(
+            Expanded(
               child: SingleChildScrollView(
                 controller: _scroll,
                 child: empty
@@ -703,7 +761,10 @@ class _AssistantChatSheetState extends State<AssistantChatSheet> {
                           const SizedBox(height: 16),
                           for (var i = 0; i < _prompts.length; i++)
                             GestureDetector(
-                              onTap: () => _ask(_prompts[i][0]),
+                              onTap: () => i < 2
+                                  ? _openGuide(_prompts[i][0],
+                                      i == 0 ? const {} : const {'topics': true})
+                                  : _ask(_prompts[i][0]),
                               child: Container(
                                 width: double.infinity,
                                 margin: const EdgeInsets.only(bottom: 10),
@@ -711,12 +772,12 @@ class _AssistantChatSheetState extends State<AssistantChatSheet> {
                                     horizontal: 14, vertical: 12),
                                 decoration: BoxDecoration(
                                   color: i == 0
-                                      ? const Color(0xFFF3EEFF)
+                                      ? const Color(0xFFE6F1EC)
                                       : Colors.white,
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
                                       color: i == 0
-                                          ? const Color(0xFFB9A6F5)
+                                          ? const Color(0xFF9CC3B3)
                                           : const Color(0xFFE5E5E5)),
                                 ),
                                 child: Column(
@@ -744,33 +805,17 @@ class _AssistantChatSheetState extends State<AssistantChatSheet> {
                           for (final m in _messages) ...[
                             _bubble(m),
                             for (final p in m.properties) _propertyRow(p),
-                            if (m.options.isNotEmpty)
+                            if (m.options.isNotEmpty || m.guides.isNotEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
                                 child: Wrap(
                                   spacing: 8,
                                   runSpacing: 8,
                                   children: [
+                                    for (final g in m.guides)
+                                      _chip(g.label, () => _openGuide(g.label, g.state)),
                                     for (final o in m.options)
-                                      GestureDetector(
-                                        onTap: () => _openFlow(o[0], o[1]),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 8),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                            border: Border.all(
-                                                color:
-                                                    const Color(0xFFB9A6F5)),
-                                          ),
-                                          child: Text(o[0],
-                                              style: GoogleFonts.inter(
-                                                  fontSize: 12.5,
-                                                  color: _ink)),
-                                        ),
-                                      ),
+                                      _chip(o[0], () => _openFlow(o[0], o[1])),
                                   ],
                                 ),
                               ),

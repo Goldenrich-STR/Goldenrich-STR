@@ -147,12 +147,33 @@ class _GuestBrowseScreenState extends State<GuestBrowseScreen> {
       _advancedFilters['category'] = 'residential';
       _activeCategoryIndex = 0;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final text = widget.initialSearchQuery?.trim() ?? '';
+      final noCategory =
+          widget.initialCategory == null || widget.initialCategory!.isEmpty;
+      if (text.isNotEmpty && noCategory) await _pickCategoryForSearch(text);
+      if (!mounted) return;
       _loadProperties();
       _loadKnownCities();
       Provider.of<NotificationProvider>(context, listen: false)
           .loadUnreadCount();
     });
+  }
+
+  /// Opened with a search text (a partner, a hotel, a typed word) and no
+  /// category: open the tab that actually has results, so the list is not
+  /// empty just because the default tab is Stays.
+  Future<void> _pickCategoryForSearch(String text) async {
+    try {
+      final counts = await Provider.of<PropertyProvider>(context, listen: false)
+          .searchCategoryCounts(text);
+      if (!mounted || counts.isEmpty) return;
+      var best = counts.entries.first;
+      for (final e in counts.entries) {
+        if (e.value > best.value) best = e;
+      }
+      setState(() => _syncCategoryIndex(best.key));
+    } catch (_) {}
   }
 
   Future<void> _loadKnownCities() async {

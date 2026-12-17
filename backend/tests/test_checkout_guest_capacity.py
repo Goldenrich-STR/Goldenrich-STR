@@ -59,3 +59,33 @@ def test_extra_guests_above_capacity_still_cost_extra(monkeypatch):
     asyncio.run(routes.create_booking(BookingCreate(property_id='p1',
         check_in_date='2030-01-01', check_out_date='2030-01-03', number_of_guests=6), GUEST, db))
     assert db.bookings.rows[0]['host_extra_guest_fee'] == 2000
+
+
+def _prepare_quote(monkeypatch, db):
+    monkeypatch.setattr(routes, 'is_eligible_property', lambda prop: False)
+    monkeypatch.setattr(routes, '_resolve_platform_fee_context', AsyncMock(return_value='rm_mapped'))
+    monkeypatch.setattr(calculator, 'get_booking_payment_config', AsyncMock(
+        return_value=calculator.normalize_booking_payment_config({})))
+    monkeypatch.setattr(calculator, 'get_active_booking_tax_slab', AsyncMock(
+        return_value={'slab_id': 'test18', 'gst_percent': 18}))
+
+
+@pytest.mark.parametrize('category', ['residential', 'commercial'])
+def test_quote_above_capacity_is_allowed_only_with_an_extra_person_price(monkeypatch, category):
+    from fastapi import HTTPException
+    request = dict(property_id='p1', check_in_date='2030-01-01',
+                   check_out_date='2030-01-03', number_of_guests=6)
+    with_price = database([GUEST])
+    with_price.properties.rows[0].update(category=category, max_guests=4, extra_guest_price=500)
+    _prepare_quote(monkeypatch, with_price)
+    quote = asyncio.run(routes._build_booking_quote(
+        with_price, routes.BookingQuoteRequest(**request), GUEST))
+    assert quote['pricing_breakdown']['host_extra_guest_fee'] == 2000  # 500 x 2 extra x 2 days
+
+    without_price = database([GUEST])
+    without_price.properties.rows[0].update(category=category, max_guests=4, extra_guest_price=None)
+    _prepare_quote(monkeypatch, without_price)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(routes._build_booking_quote(
+            without_price, routes.BookingQuoteRequest(**request), GUEST))
+    assert error.value.status_code == 400

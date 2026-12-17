@@ -100,7 +100,7 @@ const NASHIK_PARTNER_STRIPS = [
     logo: '/assets/partners/enrise-sayaji.jpg',
     headline: 'Enrise by Sayaji offers a relaxed Nashik welcome',
     subline: 'Thoughtful rooms and event-ready spaces for effortless work trips and weekends.',
-    search: 'Enrise Sayaji',
+    search: 'Enrise',
     surface: 'bg-[#edf1eb]',
     text: 'text-[#3f4542]',
     muted: 'text-[#3f4542]/65',

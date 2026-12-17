@@ -616,6 +616,8 @@ const initialForm = {
   google_maps_url: '',
   nearby_places: [],
   area_sqft: '',
+  bedrooms: '',
+  bathrooms: '',
   max_guests: 6,
   has_units: false,
   units: [],
@@ -934,6 +936,8 @@ const HostListProperty = () => {
             google_maps_url: p.google_maps_url || '',
             nearby_places: realNearbyPlaces(p.nearby_places),
             area_sqft: p.area_sqft !== null && p.area_sqft !== undefined ? String(p.area_sqft) : '',
+            bedrooms: p.bedrooms !== null && p.bedrooms !== undefined ? String(p.bedrooms) : '',
+            bathrooms: p.bathrooms !== null && p.bathrooms !== undefined ? String(p.bathrooms) : '',
             max_guests: p.max_guests !== null && p.max_guests !== undefined ? String(p.max_guests) : 6,
             has_units: !!p.has_units,
             units: (p.units || []).map((u) => ({
@@ -1811,6 +1815,8 @@ const HostListProperty = () => {
         city: form.city,
         amenities: form.amenities,
         area_sqft: form.area_sqft ? Number(form.area_sqft) : null,
+        bedrooms: form.bedrooms !== '' ? Number(form.bedrooms) : null,
+        bathrooms: form.bathrooms !== '' ? Number(form.bathrooms) : null,
         max_guests: form.max_guests ? Number(form.max_guests) : null,
       };
 
@@ -1855,6 +1861,8 @@ const HostListProperty = () => {
       google_maps_url: form.google_maps_url || null,
       nearby_places: form.nearby_places || [],
       area_sqft: unitsActive ? Number(cleanUnits[0]?.area_sqft || 0) : Number(form.area_sqft),
+      bedrooms: form.bedrooms !== '' ? Number(form.bedrooms) : null,
+      bathrooms: form.bathrooms !== '' ? Number(form.bathrooms) : null,
       max_guests: unitsActive ? Math.max(...cleanUnits.map((u) => u.max_guests), 1) : Number(form.max_guests),
       price_per_night: unitsActive ? (unitPrices.length ? Math.min(...unitPrices) : 0) : Number(form.price_per_night),
       pricing_display_mode: 'per_night',
@@ -1899,6 +1907,8 @@ const HostListProperty = () => {
       pricing_display_mode: fullPayload.pricing_display_mode,
       per_person_price: fullPayload.per_person_price,
       extra_guest_price: fullPayload.extra_guest_price,
+      bedrooms: fullPayload.bedrooms,
+      bathrooms: fullPayload.bathrooms,
       pricing_cycle: fullPayload.pricing_cycle,
       minimum_stay_days: fullPayload.minimum_stay_days,
       house_rules: fullPayload.house_rules,
@@ -2423,6 +2433,10 @@ const HostListProperty = () => {
                       onChange={(v) => update({ max_guests: v })}
                       placeholder={form.category === 'event_venue' ? '200' : '6'}
                     />
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Input type="number" label={`${form.category === 'commercial' ? 'Cabins' : form.category === 'event_venue' ? 'Green rooms / dressing rooms' : 'Bedrooms'} (optional)`} testid="basics-bedrooms" value={form.bedrooms} onChange={(v) => update({ bedrooms: v })} placeholder="2" />
+                    <Input type="number" label={`${form.category === 'residential' ? 'Bathrooms' : 'Washrooms'} (optional)`} testid="basics-bathrooms" value={form.bathrooms} onChange={(v) => update({ bathrooms: v })} placeholder="2" />
                   </div>
                 </>
               )}

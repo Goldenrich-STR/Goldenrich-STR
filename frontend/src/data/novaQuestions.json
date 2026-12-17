@@ -1,0 +1,448 @@
+{
+ "categories": [
+  {
+   "id": "about",
+   "title": "About X-Space360",
+   "questions": [
+    {
+     "q": "What is X-Space360?",
+     "a": "X-Space360 is a short-term rental marketplace for stays, work spaces and event venues."
+    },
+    {
+     "q": "Who runs X-Space360?",
+     "a": "Golden Rich Financial & Real Estate Solutions Private Limited, based in Nashik, Maharashtra."
+    },
+    {
+     "q": "What kinds of spaces are listed?",
+     "a": "Three kinds: **residential stays**, **commercial spaces** and **event venues**."
+    },
+    {
+     "q": "Which stays can I find?",
+     "a": "Villas, bungalows, apartments, studios, farmhouses, private houses and homestays."
+    },
+    {
+     "q": "Which work spaces can I find?",
+     "a": "Private offices, co-working desks, meeting rooms and conference rooms."
+    },
+    {
+     "q": "Which event venues can I find?",
+     "a": "Banquet halls, wedding venues, hotel ballrooms and rooftops."
+    },
+    {
+     "q": "Is there a mobile app?",
+     "a": "Yes. The **X-Space360 Android app** is on Google Play. Use **Download App** on the website to get the QR code."
+    },
+    {
+     "q": "Which languages are supported?",
+     "a": "The website is available in **English, Hindi and Marathi**."
+    },
+    {
+     "q": "Who uses X-Space360?",
+     "a": "Guests book, hosts list spaces, brokers list on behalf of owners, and our team verifies listings and gives support."
+    },
+    {
+     "q": "What is the X-Space Series?",
+     "a": "Our signature collection: private villas priced from **₹50,000 per night** upwards."
+    }
+   ]
+  },
+  {
+   "id": "account",
+   "title": "Account and login",
+   "questions": [
+    {
+     "q": "How do I create an account?",
+     "a": "Open **Login / Sign up**, choose Guest or Host, fill in your details and verify with the OTP."
+    },
+    {
+     "q": "What is the difference between Guest and Host?",
+     "a": "A **Guest** searches, books and reviews. A **Host** lists and manages spaces."
+    },
+    {
+     "q": "I forgot my password",
+     "a": "Use **Forgot password?** on the login screen to recover your account."
+    },
+    {
+     "q": "Can the app remember my login email?",
+     "a": "Yes. Tick **Remember me** and your email is filled in next time. Your password is not stored by that option."
+    },
+    {
+     "q": "How do I update my profile?",
+     "a": "Open your dashboard and go to **Account / Settings**."
+    },
+    {
+     "q": "Where do I see my messages and alerts?",
+     "a": "In the **notification centre**. Important alerts also reach you by SMS, WhatsApp and email."
+    },
+    {
+     "q": "How do I delete my account?",
+     "a": "Use the **Account deletion** page on the website, or write to customer.support@x-space360.in."
+    }
+   ]
+  },
+  {
+   "id": "search",
+   "title": "Finding a space",
+   "questions": [
+    {
+     "q": "How do I search?",
+     "a": "On **Discover**, search by place, property name or landmark, then pick dates and guests."
+    },
+    {
+     "q": "Which filters can I use?",
+     "a": "Category, property type, BHK, price range, amenities, instant booking, pet friendly and guests."
+    },
+    {
+     "q": "Which amenities can I filter by?",
+     "a": "WiFi, AC, parking, kitchen, gym, TV, fireplace, rooftop, bar, AV system, stage, catering, live music, indoor games and more."
+    },
+    {
+     "q": "Can I sort the results?",
+     "a": "Yes: **Recommended**, **Price low to high**, **Price high to low** or **Newest**."
+    },
+    {
+     "q": "Can I see properties on a map?",
+     "a": "Yes. Switch between **grid, split and map** views on Discover."
+    },
+    {
+     "q": "How do I find spaces in one city?",
+     "a": "Tap the city under **Pick a Destination** or in the **Explore** menu. It shows every type listed there."
+    },
+    {
+     "q": "How do I save a property?",
+     "a": "Tap the **heart** on its card. You need to be signed in as a guest."
+    },
+    {
+     "q": "Where is my wishlist?",
+     "a": "On Discover you can switch to show only your saved properties."
+    },
+    {
+     "q": "How do I share a property?",
+     "a": "Open it and use **Share** to copy its link."
+    },
+    {
+     "q": "What does Starting from mean?",
+     "a": "The property has several units. The card shows the lowest unit price."
+    }
+   ]
+  },
+  {
+   "id": "booking",
+   "title": "Booking",
+   "questions": [
+    {
+     "q": "How do I book a space?",
+     "a": "Pick a property, choose dates and guests (and a unit if it has units), then request or book instantly and pay."
+    },
+    {
+     "q": "What is Instant Booking?",
+     "a": "You pay straight away and the booking is confirmed without waiting for the host."
+    },
+    {
+     "q": "What is Request to Book?",
+     "a": "Your request goes to the host. You pay after the host approves."
+    },
+    {
+     "q": "How long does the host have to reply?",
+     "a": "**24 hours**."
+    },
+    {
+     "q": "What if the host rejects my request?",
+     "a": "The booking shows as **Rejected**. You can pick another space."
+    },
+    {
+     "q": "Can I choose a particular room or unit?",
+     "a": "Yes, when the property has units. Price and calendar follow the unit you pick."
+    },
+    {
+     "q": "Can I book for one day or by the hour?",
+     "a": "Some commercial spaces can be booked for a single date or by the hour. The property page shows which."
+    },
+    {
+     "q": "Is there a minimum stay?",
+     "a": "Each host sets one. It is shown on the property page."
+    },
+    {
+     "q": "Where do I see my bookings?",
+     "a": "Under **My Bookings**."
+    },
+    {
+     "q": "What do the booking statuses mean?",
+     "a": "**Pending**: with the host. **Confirmed**: approved and paid. **Completed**: stay over. **Rejected**: host declined. **Cancelled**: cancelled."
+    },
+    {
+     "q": "Why are some dates not available?",
+     "a": "They are already booked, blocked by the host, or booked on another site synced with the calendar."
+    },
+    {
+     "q": "Do prices change on weekends or festivals?",
+     "a": "They can. Hosts set weekend and season rules, and the date picker shows the price for your dates."
+    }
+   ]
+  },
+  {
+   "id": "payment",
+   "title": "Payment and charges",
+   "questions": [
+    {
+     "q": "How can I pay?",
+     "a": "Online through **Razorpay**: UPI, credit card, debit card or net banking."
+    },
+    {
+     "q": "Do you store my card details?",
+     "a": "No. Card numbers, UPI PINs and CVV are never stored."
+    },
+    {
+     "q": "What charges are added to the price?",
+     "a": "Depending on the booking: platform or convenience fee, taxes and charges such as cleaning or extra guest. The breakup is shown before you pay."
+    },
+    {
+     "q": "My money was debited but the booking is not confirmed",
+     "a": "Check **My Bookings** first. Then contact support with the booking ID."
+    },
+    {
+     "q": "How do I use a coupon?",
+     "a": "Enter the code while paying. The discount shows before you confirm."
+    },
+    {
+     "q": "What kinds of discounts do coupons give?",
+     "a": "A fixed amount, a percentage or a target price. Some are limited to a property, category or type."
+    },
+    {
+     "q": "Where do I see current offers?",
+     "a": "The offer strip on the home page shows running offers and their dates."
+    }
+   ]
+  },
+  {
+   "id": "cancel",
+   "title": "Cancellation and refunds",
+   "questions": [
+    {
+     "q": "How do I cancel a booking?",
+     "a": "Open it in **My Bookings** and choose **Cancel**, or contact support. It is valid once X-Space360 confirms it within 24–48 working hours."
+    },
+    {
+     "q": "How much refund will I get?",
+     "a": "More than 7 days before check-in: **100%**. More than 72 hours and up to 7 days: **50%**. 72 hours or less, check-in day and no-show: **0%**. These are of the eligible booking value."
+    },
+    {
+     "q": "What is the cooling-off period?",
+     "a": "Booked 7 or more days ahead: **24 hours**. 72 hours to under 7 days: **2 hours**. Under 72 hours: **30 minutes**. None on check-in day."
+    },
+    {
+     "q": "Which charges are never refunded?",
+     "a": "Platform and convenience fees, payment gateway charges, taxes and other charges marked non-refundable."
+    },
+    {
+     "q": "When will the refund reach me?",
+     "a": "Verification takes 24–48 working hours, then banks can take **8–10 business days**."
+    },
+    {
+     "q": "Where is the refund sent?",
+     "a": "Only back to the card, UPI or bank account you paid from. No cash refunds."
+    },
+    {
+     "q": "What if the host cancels?",
+     "a": "You get 100% of the eligible amount, excluding non-refundable charges."
+    },
+    {
+     "q": "What if I do not arrive?",
+     "a": "A no-show gets no refund."
+    },
+    {
+     "q": "Do I get money back if I leave early?",
+     "a": "Not automatically. A partial refund needs review and must be allowed by the host's policy."
+    },
+    {
+     "q": "Can a discounted booking be refunded?",
+     "a": "Bookings marked **non-refundable** cannot normally be cancelled or refunded."
+    },
+    {
+     "q": "What if the property is unavailable when I reach?",
+     "a": "We may arrange a similar place, or refund 100% of the eligible amount."
+    },
+    {
+     "q": "I disagree with the refund decision",
+     "a": "Ask for a **refund review within 7 days** of cancellation."
+    }
+   ]
+  },
+  {
+   "id": "stay",
+   "title": "During your stay",
+   "questions": [
+    {
+     "q": "What time is check-in and check-out?",
+     "a": "Each host sets the times. They are shown on the property page."
+    },
+    {
+     "q": "What should I carry at check-in?",
+     "a": "A valid **government ID**."
+    },
+    {
+     "q": "Can I bring my pet?",
+     "a": "Only at pet friendly properties. Use the filter or check the property page."
+    },
+    {
+     "q": "Is smoking allowed?",
+     "a": "It depends on the property's house rules."
+    },
+    {
+     "q": "Can a cook be arranged?",
+     "a": "Some hosts offer a cook for an extra daily price, shown on the property page."
+    },
+    {
+     "q": "What if more guests come?",
+     "a": "Stay within the capacity shown. Where the host allows extra people, an extra guest charge applies."
+    },
+    {
+     "q": "What if something is damaged?",
+     "a": "Damage or breaking house rules can lead to charges, after evidence is reviewed."
+    },
+    {
+     "q": "How do I review my stay?",
+     "a": "A confirmed and paid booking can be reviewed once, within **14 days after check-out**."
+    }
+   ]
+  },
+  {
+   "id": "host",
+   "title": "Listing your property",
+   "questions": [
+    {
+     "q": "How do I list my property?",
+     "a": "Sign in as a host, open your dashboard and click **+ List New Property**."
+    },
+    {
+     "q": "What are the steps in the listing form?",
+     "a": "Basics, location, pricing, amenities, photos, subscription and review."
+    },
+    {
+     "q": "Which documents are needed?",
+     "a": "Aadhaar, PAN, ownership proof, electricity bill matching the address and Shop Act License. GST certificate is optional."
+    },
+    {
+     "q": "How many property photos do I need?",
+     "a": "At least **3** and at most **15**, each with a category such as bedroom or kitchen."
+    },
+    {
+     "q": "Can I add a video?",
+     "a": "Yes, with YouTube links."
+    },
+    {
+     "q": "Can I list several rooms in one property?",
+     "a": "Yes. Choose units. Each unit has its own name, area, guests, BHK and price."
+    },
+    {
+     "q": "Do units need their own photos?",
+     "a": "Yes, at least 1 photo for every unit."
+    },
+    {
+     "q": "Can two similar units have different photos?",
+     "a": "Yes. Choose **Different photos for each room**."
+    },
+    {
+     "q": "Do I have to select amenities?",
+     "a": "Yes, at least one."
+    },
+    {
+     "q": "Can I offer a cook or food?",
+     "a": "Yes, you can add a cook with a price per day."
+    },
+    {
+     "q": "Can I allow Instant Booking?",
+     "a": "Yes, it is a setting on your listing."
+    },
+    {
+     "q": "Can a broker list for me?",
+     "a": "Yes. Brokers can list on behalf of owners and submit for verification."
+    },
+    {
+     "q": "Do I have to buy a subscription?",
+     "a": "The listing form has a subscription step. Current plans and prices are shown there."
+    }
+   ]
+  },
+  {
+   "id": "manage",
+   "title": "Managing your listing",
+   "questions": [
+    {
+     "q": "What is in the host dashboard?",
+     "a": "Listings, bookings, calendar, pricing, channel manager, payouts, performance and support."
+    },
+    {
+     "q": "How do I block dates?",
+     "a": "Open **Calendar**, select the dates and block them."
+    },
+    {
+     "q": "How do I approve a booking request?",
+     "a": "Open **Bookings** and approve or reject within 24 hours."
+    },
+    {
+     "q": "What is the Price Engine?",
+     "a": "It applies your weekend, season and custom price rules automatically."
+    },
+    {
+     "q": "Can I raise prices for weekends?",
+     "a": "Yes, set a separate percentage for Saturday and Sunday."
+    },
+    {
+     "q": "Can I change many prices together?",
+     "a": "Yes. **Update Prices** raises or lowers many listings by a percentage."
+    },
+    {
+     "q": "What is the Channel Manager?",
+     "a": "It keeps your calendar in step with other booking sites using iCal links."
+    },
+    {
+     "q": "Which sites can I sync?",
+     "a": "Airbnb, Booking.com, MakeMyTrip, Agoda, Vrbo and any site that gives an iCal link."
+    },
+    {
+     "q": "How often does the calendar sync?",
+     "a": "You choose: every 15 or 30 minutes, hourly, every 6 hours or daily."
+    },
+    {
+     "q": "How do I connect another booking site?",
+     "a": "Copy its iCal link, add it under **OTA Integrations**, then paste your X-Space360 export link into that site."
+    },
+    {
+     "q": "Where do I see my earnings?",
+     "a": "Under **Payouts** and **Performance**."
+    },
+    {
+     "q": "How do I change my bank details?",
+     "a": "In your host **Account / Settings**."
+    }
+   ]
+  },
+  {
+   "id": "support",
+   "title": "Help and contact",
+   "questions": [
+    {
+     "q": "How do I contact support?",
+     "a": "Call **+91 9225586010** (9 AM to 7 PM) or write to **customer.support@x-space360.in**."
+    },
+    {
+     "q": "How do I raise a ticket?",
+     "a": "Use the form in the **Help Center**, or Support Tickets in your dashboard."
+    },
+    {
+     "q": "What should I send with a complaint?",
+     "a": "Your booking ID, what happened and photos if you have them."
+    },
+    {
+     "q": "Where is your office?",
+     "a": "Nashik, Maharashtra."
+    },
+    {
+     "q": "Where can I read the terms and privacy policy?",
+     "a": "The links are at the bottom of every page."
+    }
+   ]
+  }
+ ]
+}

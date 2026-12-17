@@ -37,6 +37,8 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
   String _propertyType = 'apartment';
   String _bhkType = '2bhk';
   final _areaController = TextEditingController();
+  final _bedroomsController = TextEditingController();
+  final _bathroomsController = TextEditingController();
   final _maxGuestsController = TextEditingController(text: '6');
 
   // Step 2: Location
@@ -460,6 +462,8 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       _propertyType = p.propertyType;
       _bhkType = p.bhkType;
       _areaController.text = p.areaSqft.toString();
+      _bedroomsController.text = p.bedrooms?.toString() ?? '';
+      _bathroomsController.text = p.bathrooms?.toString() ?? '';
       _storedGuestSize = p.guestSize;
       _perPersonPriceController.text = p.perPersonPrice?.toString() ?? '';
       _foodType = p.foodType ??
@@ -581,6 +585,8 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
     _titleController.dispose();
     _descController.dispose();
     _areaController.dispose();
+    _bedroomsController.dispose();
+    _bathroomsController.dispose();
     _perPersonPriceController.dispose();
     _maxGuestsController.dispose();
     _addressController.dispose();
@@ -618,6 +624,8 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       _titleController,
       _descController,
       _areaController,
+      _bedroomsController,
+      _bathroomsController,
       _perPersonPriceController,
       _maxGuestsController,
       _addressController,
@@ -655,6 +663,8 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       'propertyType': _propertyType,
       'bhkType': _bhkType,
       'area': _areaController.text,
+      'bedrooms': _bedroomsController.text,
+      'bathrooms': _bathroomsController.text,
       'perPersonPrice': _perPersonPriceController.text,
       'foodType': _foodType,
       'hasVeg': _hasVeg,
@@ -733,6 +743,9 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
         _propertyType = draft['propertyType'] ?? _propertyType;
         _bhkType = draft['bhkType'] ?? _bhkType;
         _areaController.text = draft['area'] ?? _areaController.text;
+        _bedroomsController.text = draft['bedrooms'] ?? _bedroomsController.text;
+        _bathroomsController.text =
+            draft['bathrooms'] ?? _bathroomsController.text;
         _perPersonPriceController.text =
             draft['perPersonPrice'] ?? _perPersonPriceController.text;
         _foodType = draft['foodType'] ?? _foodType;
@@ -1775,6 +1788,8 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           ? (firstUnit?['area_sqft'] ?? 0)
           : double.tryParse(_areaController.text) ?? 0.0,
       if (_storedGuestSize != null) 'guest_size': _storedGuestSize,
+      'bedrooms': int.tryParse(_bedroomsController.text.trim()),
+      'bathrooms': int.tryParse(_bathroomsController.text.trim()),
       'max_guests': _maxGuests,
       'price_per_night': _listingBasePrice(lenient: draft),
       'pricing_display_mode': 'per_night',
@@ -3474,6 +3489,42 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           ),
         ),
         const SizedBox(height: 8),
+        ...[
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildFieldLabel(
+                        '${_category == 'commercial' ? 'Cabins' : _category == 'event_venue' ? 'Green rooms' : 'Bedrooms'} (optional)'),
+                    TextFormField(
+                      controller: _bedroomsController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(hintText: 'e.g., 2'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildFieldLabel(
+                        '${_category == 'residential' ? 'Bathrooms' : 'Washrooms'} (optional)'),
+                    TextFormField(
+                      controller: _bathroomsController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(hintText: 'e.g., 2'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
         _buildFieldLabel(_category == 'commercial'
             ? 'Maximum staff'
             : _category == 'event_venue'

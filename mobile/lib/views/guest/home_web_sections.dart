@@ -336,7 +336,7 @@ class _PartnerBannerSectionState extends State<PartnerBannerSection> {
         'enrise-sayaji.jpg',
         'Enrise by Sayaji offers a relaxed Nashik welcome',
         'Thoughtful rooms and event-ready spaces for effortless work trips and weekends.',
-        'Enrise Sayaji',
+        'Enrise',
         Color(0xFFEDF1EB),
         Color(0xFF3F4542),
         false),
@@ -783,16 +783,16 @@ class AssistantButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFE4E0F5)),
+          border: Border.all(color: const Color(0xFFCFE3DA)),
           boxShadow: [
             BoxShadow(
-                color: const Color(0xFF8B5CF6).withValues(alpha: 0.25),
+                color: const Color(0xFF0B6E4F).withValues(alpha: 0.3),
                 blurRadius: 16,
                 offset: const Offset(0, 6)),
           ],
         ),
         alignment: Alignment.center,
-        child: const AiSparkleIcon(size: 26),
+        child: const AiSparkleIcon(size: 52),
       ),
     );
   }

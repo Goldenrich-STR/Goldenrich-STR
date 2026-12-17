@@ -6,17 +6,48 @@ import ReactMarkdown from 'react-markdown';
 import { propertyAPI, cmsAPI, getImageUrl, PROPERTY_IMAGE_PLACEHOLDER } from '../services/api';
 import { isChristmasSeason } from './ChristmasTheme';
 import { getPropertyUrl } from '../lib/propertySlug';
+import { fetchAllListings, guideReply, unitOf } from '../lib/chatGuide';
+import { topicsReply, topicReply, propertyReply } from '../lib/novaTalk';
 
-const BOT_NAME = 'X-Space360 Assistant';
+const BOT_NAME = 'Nova';
 
-/** The Gemini-style sparkle: blue, violet and rose. */
+/** The assistant's face. */
+const BotAvatar = ({ className = 'h-6 w-6' }) => (
+  <img src="/assets/chatbot/bot.png" alt="" aria-hidden="true" className={`object-contain ${className}`} />
+);
+
+/** Nova alive: the antennas sway, their bulbs glow and the eyes blink. */
+const NovaFace = () => (
+  <svg viewBox="0 0 512 512" className="h-full w-full" aria-hidden="true">
+    <defs>
+      <linearGradient id="xs-nova-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#0F855F" />
+        <stop offset="1" stopColor="#083B2F" />
+      </linearGradient>
+    </defs>
+    <circle cx="256" cy="256" r="256" fill="url(#xs-nova-bg)" />
+    <g className="nova-antenna">
+      <path d="M225 228 187 142M287 228l38-86" stroke="#FAFAF7" strokeWidth="14" />
+      <circle className="nova-bulb" cx="187" cy="142" r="28" fill="#D4AF37" />
+      <circle className="nova-bulb nova-bulb-2" cx="325" cy="142" r="28" fill="#D4AF37" />
+    </g>
+    <rect x="101" y="280" width="28" height="58" rx="14" fill="#FAFAF7" />
+    <rect x="383" y="280" width="28" height="58" rx="14" fill="#FAFAF7" />
+    <rect x="134" y="222" width="244" height="174" rx="40" fill="#FAFAF7" />
+    <circle className="nova-eye" cx="194" cy="292" r="26" fill="#0B5C43" />
+    <circle className="nova-eye" cx="318" cy="292" r="26" fill="#0B5C43" />
+    <path d="M222 345q34 26 68 0" fill="none" stroke="#0B5C43" strokeWidth="13" strokeLinecap="round" />
+  </svg>
+);
+
+/** Sparkle in the X-Space360 green and gold. */
 export const AiSparkle = ({ className = 'h-5 w-5' }) => (
   <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
     <defs>
       <linearGradient id="xs-ai-spark" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#4285F4" />
-        <stop offset="0.55" stopColor="#9B72CB" />
-        <stop offset="1" stopColor="#D96570" />
+        <stop offset="0" stopColor="#0B6E4F" />
+        <stop offset="0.55" stopColor="#D4AF37" />
+        <stop offset="1" stopColor="#083B2F" />
       </linearGradient>
     </defs>
     <path d="M12 1.5c.6 5.6 4.9 9.9 10.5 10.5-5.6.6-9.9 4.9-10.5 10.5C11.4 16.9 7.1 12.6 1.5 12 7.1 11.4 11.4 7.1 12 1.5z" fill="url(#xs-ai-spark)" />
@@ -415,21 +446,22 @@ const nextWeekend = () => {
 };
 
 let catalogCache = null;
-/** All live listings once: names, cities and types the assistant can recognise. */
+let catalogAt = 0;
+/** Every live listing (refreshed every 5 minutes): names, cities and types the assistant can recognise. */
 const loadCatalog = async () => {
-  if (catalogCache) return catalogCache;
+  if (catalogCache && Date.now() - catalogAt < 5 * 60 * 1000) return catalogCache;
   try {
-    const res = await propertyAPI.searchProperties({ limit: 100 });
-    const list = Array.isArray(res.data) ? res.data : res.data?.properties || [];
+    const list = await fetchAllListings(propertyAPI.searchProperties);
     catalogCache = {
       list,
-      total: Array.isArray(res.data) ? list.length : res.data?.total || list.length,
+      total: list.length,
       cities: [...new Set(list.map((p) => String(p.city || '').trim()).filter(Boolean))],
     };
+    catalogAt = Date.now();
+    return catalogCache;
   } catch (e) {
-    catalogCache = { list: [], total: 0, cities: [] };
+    return { list: [], total: 0, cities: [] };
   }
-  return catalogCache;
 };
 
 const findCity = (text, tokens, cities) => {
@@ -882,7 +914,7 @@ const answerFor = async (question, memory) => {
       followUps: [
         ...(remaining > 0 ? [{ label: 'Show more', ask: 'show more' }] : []),
         ...(merged.sort !== 'price_asc' ? [{ label: 'Cheaper options', ask: 'cheaper ones' }] : []),
-        ...(!merged.guests ? [{ label: 'For 6 guests', ask: 'for 6 guests' }] : []),
+        { label: 'Help me choose', guide: {} },
         { label: 'How do I book?', next: 'how_it_works_guest' },
       ].slice(0, 4),
     };
@@ -903,8 +935,8 @@ const answerFor = async (question, memory) => {
 };
 
 const STARTERS = [
-  { text: 'Find a villa for a weekend', hint: 'Suggestions with photo and price', ask: 'Show villas' },
-  { text: 'Show co-working spaces', hint: 'Desks, cabins and meeting rooms', ask: 'Show coworking spaces' },
+  { text: 'Help me find a space', hint: 'Just tap your choices, no typing', guide: {} },
+  { text: 'Ask about X-Space360', hint: 'Booking, refunds, hosting and more', topics: true },
   { text: 'How does booking work?', hint: 'Search, request and payment steps', next: 'how_it_works_guest' },
   { text: 'Cancellation and refund policy', hint: 'Percentages, timelines and how to cancel', ask: 'refund policy' },
   { text: 'I want to list my property', hint: 'Host steps, KYC and payouts', next: 'host_listing' },
@@ -914,7 +946,8 @@ const STARTERS = [
   { text: 'Privacy and my data', hint: 'What we collect and how to delete it', ask: 'privacy policy' },
 ];
 const QUICK = [
-  { text: 'Find a stay', ask: 'Show popular spaces' },
+  { text: 'Find a space', guide: {} },
+  { text: 'All questions', topics: true },
   { text: 'Booking', next: 'guest_booking' },
   { text: 'Refunds', ask: 'refund policy' },
   { text: 'Hosting', next: 'host_main' },
@@ -930,7 +963,7 @@ const QUICK = [
 const ProjectCard = ({ property }) => (
   <Link
     to={getPropertyUrl(property)}
-    className="group block w-[196px] shrink-0 snap-start overflow-hidden rounded-2xl border border-[#E1E5EA] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:border-[#9B72CB] hover:shadow-md"
+    className="group block w-[196px] shrink-0 snap-start overflow-hidden rounded-2xl border border-[#E1E5EA] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:border-[#D4AF37] hover:shadow-md"
   >
     <div className="h-[104px] w-full overflow-hidden bg-gray-100">
       <img
@@ -945,7 +978,7 @@ const ProjectCard = ({ property }) => (
       <p className="truncate text-[13px] font-semibold text-[#1E2430]">{property.title}</p>
       <p className="mt-0.5 flex items-center gap-1 truncate text-[11.5px] text-[#5F6368]"><MapPin className="h-3 w-3 shrink-0" />{property.city || 'Maharashtra'}</p>
       <div className="mt-1.5 flex items-center justify-between text-[12px]">
-        <span className="font-semibold text-[#1E2430]">{rupees(priceOf(property))}<span className="font-normal text-[#5F6368]"> /night</span></span>
+        <span className="font-semibold text-[#1E2430]">{rupees(priceOf(property))}<span className="font-normal text-[#5F6368]"> /{unitOf(property)}</span></span>
         {Number(property.rating) > 0 && <span className="flex items-center gap-0.5 text-[#1E2430]"><Star className="h-3 w-3 fill-[#eab308] text-[#eab308]" />{Number(property.rating).toFixed(1)}</span>}
       </div>
     </div>
@@ -963,12 +996,12 @@ const ChipRow = ({ items, disabled, onPick }) => {
   }, []);
   useEffect(() => { measure(); }, [measure, items.length]);
   const go = (dir) => rail.current?.scrollBy({ left: dir * 180, behavior: 'smooth' });
-  const arrow = 'absolute top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 !transform-none place-items-center rounded-full bg-white text-[#1E2430] shadow-md ring-1 ring-black/5 transition hover:bg-[#F6F0FD]';
+  const arrow = 'absolute top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 !transform-none place-items-center rounded-full bg-white text-[#1E2430] shadow-md ring-1 ring-black/5 transition hover:bg-[#F2F8F5]';
   return (
     <div className="relative mb-2">
       <div ref={rail} onScroll={measure} className="no-scrollbar flex gap-2 overflow-x-auto scroll-smooth">
         {items.map((q) => (
-          <button key={q.text} type="button" disabled={disabled} onClick={() => onPick(q)} className="shrink-0 rounded-full border border-[#D3DAEA] bg-white px-3 py-1 text-[12.5px] text-[#1E2430] transition hover:border-[#9B72CB] hover:bg-[#F6F0FD] disabled:opacity-50">{q.text}</button>
+          <button key={q.text} type="button" disabled={disabled} onClick={() => onPick(q)} className="shrink-0 rounded-full border border-[#D5E2DB] bg-white px-3 py-1 text-[12.5px] text-[#1E2430] transition hover:border-[#D4AF37] hover:bg-[#F2F8F5] disabled:opacity-50">{q.text}</button>
         ))}
       </div>
       {edge.left && <button type="button" onClick={() => go(-1)} aria-label="Scroll options left" className={`${arrow} left-0`}><ChevronLeft className="h-4 w-4" /></button>}
@@ -993,7 +1026,7 @@ const CardSlider = ({ children, count }) => {
   }, [count]);
   useEffect(() => { measure(); }, [measure, count]);
   const go = (dir) => rail.current?.scrollBy({ left: dir * 208, behavior: 'smooth' });
-  const arrow = 'absolute top-[52px] z-10 grid h-8 w-8 !transform-none place-items-center rounded-full bg-white text-[#1E2430] shadow-md ring-1 ring-black/5 transition hover:bg-[#F6F0FD]';
+  const arrow = 'absolute top-[52px] z-10 grid h-8 w-8 !transform-none place-items-center rounded-full bg-white text-[#1E2430] shadow-md ring-1 ring-black/5 transition hover:bg-[#F2F8F5]';
   return (
     <div className="relative mt-2">
       <div ref={rail} onScroll={measure} className="no-scrollbar -mr-2 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-1 pr-2">
@@ -1004,7 +1037,7 @@ const CardSlider = ({ children, count }) => {
       {count > 1 && (
         <div className="mt-1.5 flex justify-center gap-1.5" aria-hidden="true">
           {Array.from({ length: Math.min(count, 6) }).map((_, i) => (
-            <span key={i} className={`h-1.5 rounded-full transition-all ${i === state.index ? 'w-4 bg-[#9B72CB]' : 'w-1.5 bg-[#D3DAEA]'}`} />
+            <span key={i} className={`h-1.5 rounded-full transition-all ${i === state.index ? 'w-4 bg-[#D4AF37]' : 'w-1.5 bg-[#D5E2DB]'}`} />
           ))}
         </div>
       )}
@@ -1031,7 +1064,7 @@ const ThinkingBubble = () => {
         <p className="ai-shimmer text-[13.5px] font-medium">{THINK_STEPS[step]}…</p>
         <div className="mt-2.5 space-y-2">
           {['92%', '78%', '54%'].map((w) => (
-            <div key={w} className="h-2.5 animate-pulse rounded-full bg-gradient-to-r from-[#E8EEFB] via-[#F1E9FB] to-[#E8EEFB]" style={{ width: w }} />
+            <div key={w} className="h-2.5 animate-pulse rounded-full bg-gradient-to-r from-[#E6F1EC] via-[#FBF4DC] to-[#E6F1EC]" style={{ width: w }} />
           ))}
         </div>
       </div>
@@ -1064,7 +1097,7 @@ const AskButton = ({ busy, typing, disabled, hasText, onStop }) => {
       title={typing ? 'Stop' : 'Send'}
       className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full !transform-none transition disabled:opacity-60"
     >
-      <span aria-hidden="true" className={`absolute inset-0 rounded-full bg-[conic-gradient(from_0deg,#4285F4,#9B72CB,#D96570,#F4B400,#4285F4)] ${busy ? 'animate-[spin_1.4s_linear_infinite]' : ''}`} />
+      <span aria-hidden="true" className={`absolute inset-0 rounded-full bg-[conic-gradient(from_0deg,#0B6E4F,#D4AF37,#083B2F,#E8CF7A,#0B6E4F)] ${busy ? 'animate-[spin_1.4s_linear_infinite]' : ''}`} />
       <span aria-hidden="true" className="absolute inset-[2.5px] rounded-full bg-white" />
       {typing ? <span className="relative h-3.5 w-3.5 rounded-[3px] bg-[#1E2430]" /> : <AiSparkle className="relative h-6 w-6" />}
     </button>
@@ -1134,7 +1167,7 @@ const AiBody = ({ message, onTick, onDone, onFollow, onClose, stop }) => {
 
   return (
     <>
-      <div className="prose prose-sm max-w-none text-[14.5px] leading-relaxed text-[#1E2430] prose-p:my-1.5 prose-headings:my-1.5 prose-headings:text-[16px] prose-headings:font-semibold prose-a:text-[#4285F4] prose-strong:text-current prose-li:my-0.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1.5">
+      <div className="prose prose-sm max-w-none text-[14.5px] leading-relaxed text-[#1E2430] prose-p:my-1.5 prose-headings:my-1.5 prose-headings:text-[16px] prose-headings:font-semibold prose-a:text-[#0B6E4F] prose-strong:text-current prose-li:my-0.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1.5">
         <ReactMarkdown>{text.slice(0, chars)}</ReactMarkdown>
       </div>
       {projects.length > 0 && (
@@ -1145,14 +1178,14 @@ const AiBody = ({ message, onTick, onDone, onFollow, onClose, stop }) => {
       {finished && links.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2">
           {links.map((l) => (l.href.startsWith('/')
-            ? <Link key={l.label} to={l.href} onClick={onClose} className="inline-flex items-center rounded-full border border-[#D3DAEA] bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#1E2430] transition hover:bg-[#F4F7FE]">{l.label}</Link>
-            : <a key={l.label} href={l.href} className="inline-flex items-center gap-1.5 rounded-full border border-[#D3DAEA] bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#1E2430] transition hover:bg-[#F4F7FE]"><Phone className="h-3.5 w-3.5" />{l.label}</a>))}
+            ? <Link key={l.label} to={l.href} onClick={onClose} className="inline-flex items-center rounded-full border border-[#D5E2DB] bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#1E2430] transition hover:bg-[#F2F8F5]">{l.label}</Link>
+            : <a key={l.label} href={l.href} className="inline-flex items-center gap-1.5 rounded-full border border-[#D5E2DB] bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#1E2430] transition hover:bg-[#F2F8F5]"><Phone className="h-3.5 w-3.5" />{l.label}</a>))}
         </div>
       )}
       {finished && followUps.length > 0 && onFollow && (
         <div className="mt-3 flex flex-wrap gap-2">
           {followUps.map((f) => (
-            <button key={f.label} type="button" onClick={() => onFollow(f)} className="rounded-full border border-[#D3DAEA] bg-white px-3.5 py-1.5 text-left text-[13px] text-[#1E2430] transition hover:border-[#9B72CB] hover:bg-[#F6F0FD]">{f.label}</button>
+            <button key={f.label} type="button" onClick={() => onFollow(f)} className="rounded-full border border-[#D5E2DB] bg-white px-3.5 py-1.5 text-left text-[13px] text-[#1E2430] transition hover:border-[#D4AF37] hover:bg-[#F2F8F5]">{f.label}</button>
           ))}
         </div>
       )}
@@ -1206,13 +1239,40 @@ const ChatbotWidget = () => {
     const question = raw.trim();
     if (!question || thinking) return;
     setText('');
-    push(question, () => answerFor(question, memory.current));
+    push(question, async () => withAbout(await answerFor(question, memory.current)));
   };
+
+  // full details of a listing are read once, when someone asks about it
+  const details = useRef({});
+  const aboutProperty = async (about) => {
+    try {
+      if (!details.current[about.id]) {
+        const res = await propertyAPI.getProperty(about.id);
+        details.current[about.id] = res.data?.property || res.data;
+      }
+      const property = details.current[about.id];
+      return propertyReply(property, about, getPropertyUrl(property));
+    } catch (e) {
+      return { text: 'I could not open that property just now. Please try again.', followUps: [{ label: 'Start over', guide: {} }] };
+    }
+  };
+  // every shown property gets its own "ask about" button
+  const withAbout = (reply) => (reply.projects?.length ? {
+    ...reply,
+    followUps: [
+      ...reply.projects.map((p) => ({ label: `Ask about ${String(p.title || '').slice(0, 28)}`, about: { id: p.property_id || p.id, asked: [] } })),
+      ...(reply.followUps || []),
+    ],
+  } : reply);
 
   const follow = (item) => {
     if (thinking) return;
-    if (item.next) push(item.label, async () => flowReply(item.next));
-    else if (item.ask) push(item.label, () => answerFor(item.ask, memory.current));
+    if (item.about) push(item.label, () => aboutProperty(item.about));
+    else if (item.topic) push(item.label, async () => topicReply(item.topic));
+    else if (item.topics) push(item.label, async () => topicsReply());
+    else if (item.guide) push(item.label, async () => withAbout(guideReply(item.guide, (await loadCatalog()).list)));
+    else if (item.next) push(item.label, async () => flowReply(item.next));
+    else if (item.ask) push(item.label, async () => withAbout(await answerFor(item.ask, memory.current)));
   };
 
   const reset = () => {
@@ -1249,13 +1309,13 @@ const ChatbotWidget = () => {
         <div
           ref={containerRef}
           role="dialog"
-          aria-label="X-Space360 Assistant"
+          aria-label="Nova, X-Space360 assistant"
           className="relative mb-4 flex h-[620px] max-h-[85vh] w-[400px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[28px] border border-gray-100 bg-white shadow-[0_24px_70px_-12px_rgba(20,20,20,0.35)] animate-scale-up z-50 focus:outline-none"
         >
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_45%_at_50%_100%,rgba(66,133,244,0.16),rgba(155,114,203,0.07)_55%,transparent_80%)]" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_45%_at_50%_100%,rgba(11,110,79,0.16),rgba(212,175,55,0.07)_55%,transparent_80%)]" />
 
           <div className="relative flex items-center justify-between px-5 pt-4 pb-2">
-            <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-[#1E2430]"><AiSparkle className="h-5 w-5" />{BOT_NAME}</span>
+            <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-[#1E2430]"><BotAvatar className="h-8 w-8" /><span className="leading-tight">{BOT_NAME}<span className="block text-[11px] font-normal text-[#5F6368]">X-Space360 assistant</span></span></span>
             <div className="flex items-center gap-1">
               {started && (
                 <button type="button" onClick={reset} aria-label="New chat" title="New chat" className="grid h-9 w-9 place-items-center rounded-full text-[#5F6368] transition hover:bg-[#F1F3F4]"><RotateCcw className="h-[18px] w-[18px]" /></button>
@@ -1267,14 +1327,14 @@ const ChatbotWidget = () => {
           <div className="relative flex min-h-0 flex-1 flex-col px-5 pb-2 pt-2">
             {!started ? (
               <div className="no-scrollbar flex min-h-0 flex-1 flex-col items-center overflow-y-auto pt-2 text-center">
-                <AiSparkle className="h-10 w-10" />
+                <BotAvatar className="h-14 w-14" />
                 <h3 className="mt-3 text-[22px] font-medium leading-tight text-[#1E2430]">
-                  <span className="bg-gradient-to-r from-[#4285F4] via-[#9B72CB] to-[#D96570] bg-clip-text text-transparent">Hello,</span> where should we start?
+                  <span className="bg-gradient-to-r from-[#0B6E4F] via-[#D4AF37] to-[#083B2F] bg-clip-text text-transparent">Hello,</span> where should we start?
                 </h3>
                 <p className="mt-1.5 max-w-[320px] text-[13.5px] text-[#5F6368]">Ask me about stays, workspaces and venues, bookings, refunds or hosting.</p>
                 <div className="mt-4 grid w-full gap-2.5">
                   {STARTERS.map((s) => (
-                    <button key={s.text} type="button" onClick={() => follow({ label: s.text, next: s.next, ask: s.ask })} className="rounded-2xl border border-[#E1E5EA] bg-white/90 p-3.5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition hover:-translate-y-0.5 hover:border-[#9B72CB] hover:bg-[#F6F0FD] hover:shadow-md">
+                    <button key={s.text} type="button" onClick={() => follow({ label: s.text, next: s.next, ask: s.ask, guide: s.guide, topics: s.topics })} className="rounded-2xl border border-[#E1E5EA] bg-white/90 p-3.5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition hover:-translate-y-0.5 hover:border-[#D4AF37] hover:bg-[#F2F8F5] hover:shadow-md">
                       <span className="block text-[14px] font-medium text-[#1E2430]">{s.text}</span>
                       <span className="mt-0.5 block text-[12px] text-[#5F6368]">{s.hint}</span>
                     </button>
@@ -1285,8 +1345,8 @@ const ChatbotWidget = () => {
               <div className="no-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto pb-2">
                 {messages.map((m, i) => (
                   <div key={i} className={m.from === 'user' ? 'flex justify-end' : 'flex items-start gap-2.5'}>
-                    {m.from === 'ai' && <AiSparkle className="mt-1 h-6 w-6 shrink-0" />}
-                    <div className={m.from === 'user' ? 'max-w-[85%] rounded-3xl rounded-br-lg bg-[#E8EEFB] px-4 py-2.5 text-[14px] text-[#1E2430]' : 'min-w-0 max-w-[94%]'}>
+                    {m.from === 'ai' && <BotAvatar className="mt-1 h-7 w-7 shrink-0" />}
+                    <div className={m.from === 'user' ? 'max-w-[85%] rounded-3xl rounded-br-lg bg-[#E6F1EC] px-4 py-2.5 text-[14px] text-[#1E2430]' : 'min-w-0 max-w-[94%]'}>
                       {m.from === 'user'
                         ? <p>{m.text}</p>
                         : <AiBody message={m} onTick={scrollDown} onDone={onTypingDone} onClose={closeChat} onFollow={i === lastAiIndex && !thinking ? follow : null} stop={i === lastAiIndex && stopTyping} />}
@@ -1300,8 +1360,8 @@ const ChatbotWidget = () => {
           </div>
 
           <div className="relative px-4 pb-3">
-            {started && <ChipRow items={QUICK} disabled={thinking} onPick={(q) => follow({ label: q.text, next: q.next, ask: q.ask })} />}
-            <form onSubmit={(e) => { e.preventDefault(); ask(text); }} className="flex items-center gap-2 rounded-full border border-[#DCE3EF] bg-white py-1.5 pl-2 pr-1.5 shadow-[0_4px_18px_rgba(66,133,244,0.12)] transition focus-within:border-[#9B72CB] focus-within:shadow-[0_6px_24px_rgba(155,114,203,0.22)]">
+            {started && <ChipRow items={QUICK} disabled={thinking} onPick={(q) => follow({ label: q.text, next: q.next, ask: q.ask, guide: q.guide, topics: q.topics })} />}
+            <form onSubmit={(e) => { e.preventDefault(); ask(text); }} className="flex items-center gap-2 rounded-full border border-[#D5E2DB] bg-white py-1.5 pl-2 pr-1.5 shadow-[0_4px_18px_rgba(11,110,79,0.12)] transition focus-within:border-[#D4AF37] focus-within:shadow-[0_6px_24px_rgba(212,175,55,0.22)]">
               <button type="button" onClick={reset} aria-label="New chat" title="New chat" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#5F6368] transition hover:bg-[#F1F3F4]"><Plus className="h-5 w-5" /></button>
               <div className="relative min-w-0 flex-1">
                 <input
@@ -1309,13 +1369,13 @@ const ChatbotWidget = () => {
                   onChange={(e) => setText(e.target.value)}
                   onFocus={() => setFocused(true)}
                   onBlur={() => setFocused(false)}
-                  placeholder={focused ? 'Ask X-Space360 anything' : ''}
-                  aria-label="Ask X-Space360 anything"
+                  placeholder={focused ? 'Ask Nova anything' : ''}
+                  aria-label="Ask Nova anything"
                   className="h-9 w-full min-w-0 !border-0 !bg-transparent !shadow-none !ring-0 text-[15px] text-[#1E2430] !outline-none focus:!border-0 focus:!shadow-none focus:!ring-0 focus:!outline-none placeholder:text-[#80868B]"
                 />
                 {!text && !focused && (
                   <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center overflow-hidden whitespace-nowrap text-[15px] text-[#80868B]">
-                    Ask about {typedHint}<span className="ml-0.5 h-[18px] w-px animate-pulse bg-[#9B72CB]" />
+                    Ask about {typedHint}<span className="ml-0.5 h-[18px] w-px animate-pulse bg-[#D4AF37]" />
                   </span>
                 )}
               </div>
@@ -1344,16 +1404,20 @@ const ChatbotWidget = () => {
             </svg>
           </a>
 
-          <button
-            ref={toggleBtnRef}
-            id="chatbot-toggle-btn"
-            onClick={() => setIsOpen(true)}
-            aria-label="Open X-Space360 assistant"
-            title="Ask X-Space360"
-            className="grid h-12 w-12 sm:h-14 sm:w-14 place-items-center rounded-full border border-[#E1E5EA] bg-white shadow-lg transition-all duration-200 hover:scale-105 hover:shadow-xl active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#9B72CB]"
-          >
-            <AiSparkle className="h-7 w-7 sm:h-8 sm:w-8" />
-          </button>
+          <div className="nova-float relative">
+            <span aria-hidden="true" className="nova-hello pointer-events-none absolute right-full top-1/2 mr-3 hidden -mt-4 whitespace-nowrap rounded-full rounded-br-sm border border-[#CFE3DA] bg-white px-3 py-1.5 text-[13px] font-medium text-[#083B2F] shadow-lg sm:block">Hi, I&apos;m Nova</span>
+            <span aria-hidden="true" className="nova-ring absolute inset-0 rounded-full bg-[#0B6E4F]" />
+            <button
+              ref={toggleBtnRef}
+              id="chatbot-toggle-btn"
+              onClick={() => setIsOpen(true)}
+              aria-label="Open X-Space360 assistant"
+              title="Ask Nova"
+              className="relative block h-12 w-12 sm:h-14 sm:w-14 overflow-hidden rounded-full shadow-lg transition-all duration-200 hover:scale-105 hover:shadow-xl active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+            >
+              <NovaFace />
+            </button>
+          </div>
         </div>
       )}
     </div>

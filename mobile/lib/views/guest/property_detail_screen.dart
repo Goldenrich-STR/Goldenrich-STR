@@ -128,7 +128,10 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
   /// Guests sheet shown right after the calendar, like the website's booking card.
   Future<bool> _pickGuests(PropertyModel prop) async {
     if (prop.isEventVenue) return _pickEventGuests(prop);
-    var adults = _adultsSel, children = _childrenSel, infants = _infantsSel;
+    // Offices count staff only: no children or infants.
+    var adults = _adultsSel,
+        children = prop.isCommercial ? 0 : _childrenSel,
+        infants = prop.isCommercial ? 0 : _infantsSel;
     PropertyUnit? unit;
     for (final u in prop.units) {
       if (u.unitId == _selectedUnitId) unit = u;
@@ -190,14 +193,59 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
                 Text(prop.isCommercial ? 'Total Staff' : 'Total guests',
                     style: GoogleFonts.inter(
                         fontSize: 20, fontWeight: FontWeight.w600)),
-                Text('Maximum $max guests',
+                Text(
+                    extraGuestsAllowed(prop)
+                        ? '$max ${prop.isCommercial ? 'staff' : 'guests'} included. '
+                            'Extra ${extraWord(prop)}: '
+                            '${extraGuestPriceLabel(prop)} per ${extraUnitWord(prop)} each'
+                        : prop.isCommercial
+                            ? 'Maximum $max staff'
+                            : 'Maximum $max guests',
                     style: GoogleFonts.inter(
                         fontSize: 12, color: const Color(0xFF8A6100))),
                 const SizedBox(height: 8),
-                row('Adults', 'Age 13+', adults, 1, (v) => adults = v),
-                row('Children', 'Ages 2-12', children, 0, (v) => children = v),
-                row('Infants', 'Under 2', infants, 0, (v) => infants = v,
-                    counts: false),
+                if (prop.isCommercial)
+                  row('Staff', 'Team members', adults, 1, (v) => adults = v)
+                else ...[
+                  row('Adults', 'Age 13+', adults, 1, (v) => adults = v),
+                  row('Children', 'Ages 2-12', children, 0,
+                      (v) => children = v),
+                  row('Infants', 'Under 2', infants, 0, (v) => infants = v,
+                      counts: false),
+                ],
+                if (extraGuestsAllowed(prop) && adults + children > max)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: () {
+                        final extra = adults + children - max;
+                        final nights = (_checkInDate != null &&
+                                _checkOutDate != null)
+                            ? stayUnits(prop, _checkInDate!, _checkOutDate!)
+                            : 1;
+                        final n = nights < 1 ? 1 : nights;
+                        final price = prop.extraGuestPrice!;
+                        return [
+                          Expanded(
+                            child: Text(
+                              '${prop.isCommercial ? 'Extra staff' : 'Extra guests'}: Rs ${price.round()} x $extra x $n '
+                              '${n == 1 ? extraUnitWord(prop) : '${extraUnitWord(prop)}s'}',
+                              style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFFB4532A)),
+                            ),
+                          ),
+                          Text('Rs ${(price * extra * n).round()}',
+                              style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFFB4532A))),
+                        ];
+                      }(),
+                    ),
+                  ),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -292,6 +340,7 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
           unitId: _selectedUnitId,
           defaultPrice: _selectedUnitPrice(prop),
           eventDays: prop.isEventVenue,
+          singleDayStart: prop.isCommercial && !prop.isHourly,
           unitWord: prop.isCommercial ? 'Day' : 'Night',
         ),
       ),
@@ -1960,6 +2009,15 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
             ),
           ],
         ),
+        if (extraGuestsAllowed(prop)) ...[
+          const SizedBox(height: 12),
+          _buildFactTile(
+            'Extra ${extraWord(prop)} charge',
+            '${extraGuestPriceLabel(prop)} per extra ${extraWord(prop)} per ${extraUnitWord(prop)} '
+                '(above ${prop.maxGuests} ${prop.isCommercial ? 'staff' : 'guests'})',
+            Icons.group_add_outlined,
+          ),
+        ],
         const SizedBox(height: 16),
         _buildBookingInfoPanel(prop),
         const SizedBox(height: 16),
