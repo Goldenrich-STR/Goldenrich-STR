@@ -17,7 +17,7 @@ import { formatCategoryLabel, formatPropertyTypeLabel, formatAddress } from '../
 import { getPropertySlug, getPropertyUrl } from '../lib/propertySlug';
 import { RatingPill, RatingCorner, TypeRibbon, SeriesRibbon, CardBadges, BestRatedTag } from '../components/PropertyBadges';
 import { getSeoUrlForFilters } from '../lib/seoRoutes';
-import { getRecentlyVisitedProperties, RECENTLY_VISITED_PROPERTIES_EVENT } from '../lib/recentlyVisitedProperties';
+import { getRecentlyVisitedProperties, resolveRecentPropertyPrices, prepareRecentPropertyPrices, cacheRecentPropertyPrices, RECENTLY_VISITED_PROPERTIES_EVENT } from '../lib/recentlyVisitedProperties';
 import { organizationSchema, websiteSchema } from '../lib/seoSchemas';
 import LegalDocument from '../components/LegalDocument';
 import ScrollReveal from '../components/ui/ScrollReveal';
@@ -2950,7 +2950,7 @@ const LandingPage = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeTestimonial, setActiveTestimonial] = useState(0);
   const [activeBlog, setActiveBlog] = useState(0);
-  const [recentlyVisitedProperties, setRecentlyVisitedProperties] = useState(() => getRecentlyVisitedProperties());
+  const [recentlyVisitedProperties, setRecentlyVisitedProperties] = useState(() => prepareRecentPropertyPrices(getRecentlyVisitedProperties()));
   const [isNavScrolled, setIsNavScrolled] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [stickyPill, setStickyPill] = useState(false);
@@ -3416,33 +3416,28 @@ const LandingPage = () => {
 
   React.useEffect(() => {
     let cancelled = false;
-
+    let requestId = 0;
     const refreshRecentlyVisited = async () => {
+      const currentRequest = ++requestId;
       const savedItems = getRecentlyVisitedProperties();
-      if (!savedItems.length) {
-        if (!cancelled) setRecentlyVisitedProperties([]);
-        return;
-      }
-
+      setRecentlyVisitedProperties(prepareRecentPropertyPrices(savedItems));
+      if (!savedItems.length) return;
       try {
-        // Recently visited entries are stored in localStorage. Refresh their image
-        // data from the API so gallery updates are reflected after a page reload.
         const response = await propertyAPI.searchProperties({ limit: 1000 });
-        const liveById = new Map((response.data?.properties || []).map((property) => [property.property_id, property]));
-        const refreshedItems = savedItems.map((item) => {
-          const latest = liveById.get(item.property_id);
-          return latest ? { ...item, ...latest, visited_at: item.visited_at } : item;
-        });
-        if (!cancelled) setRecentlyVisitedProperties(refreshedItems);
+        const refreshedItems = resolveRecentPropertyPrices(savedItems, response.data?.properties || []);
+        if (!cancelled && currentRequest === requestId) {
+          cacheRecentPropertyPrices(refreshedItems);
+          setRecentlyVisitedProperties(refreshedItems);
+        }
       } catch (error) {
-        if (!cancelled) setRecentlyVisitedProperties(savedItems);
+        if (!cancelled && currentRequest === requestId) {
+          setRecentlyVisitedProperties(prepareRecentPropertyPrices(savedItems));
+        }
       }
     };
-
     refreshRecentlyVisited();
     window.addEventListener('storage', refreshRecentlyVisited);
     window.addEventListener(RECENTLY_VISITED_PROPERTIES_EVENT, refreshRecentlyVisited);
-
     return () => {
       cancelled = true;
       window.removeEventListener('storage', refreshRecentlyVisited);
@@ -4664,7 +4659,7 @@ const LandingPage = () => {
       {/* Content Section — full width, overflow guard */}
       <div className="w-full bg-white relative z-20 overflow-x-hidden">
 
-        {recentlyVisitedProperties.length > 0 && (
+        {recentlyVisitedProperties.some((item) => item.recentPriceStatus === 'ready') && (
           <div className="max-w-[1216px] mx-auto px-4 md:px-8 py-8 md:py-12 border-b border-sand-100">
             <div className="flex items-end justify-between gap-4 mb-6">
               <div className="text-left">
@@ -4698,7 +4693,7 @@ const LandingPage = () => {
               id="slider-recently-visited"
               className="-ml-2 flex overflow-x-auto gap-4 pb-4 pl-2 scroll-pl-2 no-scrollbar snap-x scroll-smooth md:gap-6"
             >
-              {recentlyVisitedProperties.map((item, index) => (
+              {recentlyVisitedProperties.filter((item) => item.recentPriceStatus === 'ready').map((item, index) => (
                 <ShowcaseCard
                   key={item.property_id || index}
                   item={item}
