@@ -41,7 +41,8 @@ function extractCalendarUrl(value = '') {
 }
 
 function toISO(d) {
-  return d.toISOString().slice(0, 10);
+  // Calendar cells represent local dates, not UTC instants.
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function buildMonthMatrix(year, month) {
