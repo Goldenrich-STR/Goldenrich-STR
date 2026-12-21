@@ -1,6 +1,6 @@
 name: goldenrich_str_mobile
 description: A production-ready mobile application for Goldenrich STR platform.
-version: 1.0.8+15
+version: 1.0.8+16
 
 environment:
   sdk: '>=3.12.0 <4.0.0'
