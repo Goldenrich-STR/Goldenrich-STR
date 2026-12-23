@@ -8,4 +8,4 @@ Disallow: /internal/
 Disallow: /private/
 Disallow: /temp/
 
-Sitemap: https://x-space360.in/sitemap.xml
+Sitemap: https://www.x-space360.in/sitemap.xml

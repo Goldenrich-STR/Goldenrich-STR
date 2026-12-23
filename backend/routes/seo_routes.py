@@ -76,8 +76,8 @@ def slugify(text: str) -> str:
     return text.strip('-')
 
 def get_base_url():
-    # Canonical domain is always x-space360.in in production
-    return "https://x-space360.in"
+    # Canonical public domain uses www in production
+    return "https://www.x-space360.in"
 
 def format_lastmod(value=None) -> str:
     if hasattr(value, "strftime"):
