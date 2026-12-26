@@ -3345,7 +3345,7 @@ const PropertyDetail = () => {
                                      { v: 400, l: '300-400' },
                                      { v: 500, l: '400-500' },
                                      { v: 'other', l: 'Other' }
-                                   ].map(opt => (
+                                   ].filter(opt => opt.v === 'other' || opt.v === 100 || opt.v - 100 < maxGuests).map(opt => (
                                      <div
                                        key={opt.v}
                                        onClick={() => {

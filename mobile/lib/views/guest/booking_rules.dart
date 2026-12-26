@@ -84,8 +84,7 @@ double advancePercent(PropertyModel p) {
   return value == null || value < 0 || value > 100 ? 50 : value;
 }
 
-String percentLabel(double v) =>
-    v == v.roundToDouble() ? '${v.round()}' : '$v';
+String percentLabel(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
 
 /// Food the venue really serves, with the price per plate.
 Map<String, double> foodChoices(PropertyModel p) {
@@ -105,13 +104,16 @@ String defaultFood(PropertyModel p) {
   return '';
 }
 
-String foodName(String key) => key == 'non_veg' ? 'Non Vegetarian' : 'Vegetarian';
+String foodName(String key) =>
+    key == 'non_veg' ? 'Non Vegetarian' : 'Vegetarian';
 
 /// Event dates are inclusive (one day = same start and end); stays count nights.
 int stayUnits(PropertyModel p, DateTime from, DateTime to) {
-  final days = DateTime.utc(to.year, to.month, to.day)
-      .difference(DateTime.utc(from.year, from.month, from.day))
-      .inDays;
+  final days = DateTime.utc(
+    to.year,
+    to.month,
+    to.day,
+  ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
   return p.isEventVenue ? days + 1 : days;
 }
 
@@ -166,7 +168,8 @@ Future<Map<String, dynamic>?> quoteWithExtraGuests(
   num read(String key) => (quote[key] as num?) ?? 0;
   final units = (quote['duration_units'] as num?) ?? 1;
   final fee = p.extraGuestPrice! * (guests - capacity) * units;
-  final tax = fee *
+  final tax =
+      fee *
       (((quote['tax_percent'] ?? quote['gst_percent']) as num?) ?? 0) /
       100;
   return {
@@ -180,24 +183,32 @@ Future<Map<String, dynamic>?> quoteWithExtraGuests(
 }
 
 /// "Venue Rent" and "Food Charges" lines, worded like the website.
-List<MapEntry<String, String>> eventPriceLines(PropertyModel p,
-    Map<String, dynamic> quote, String food, int guests, int days) {
+List<MapEntry<String, String>> eventPriceLines(
+  PropertyModel p,
+  Map<String, dynamic> quote,
+  String food,
+  int guests,
+  int days,
+) {
   final dayWord = days == 1 ? 'day' : 'days';
   final plate = foodChoices(p)[food] ?? 0;
   final foodTotal = plate * guests * days;
   num read(String key) => (quote[key] as num?) ?? 0;
-  final rent = (quote['customer_rate_amount'] as num?) ??
+  final rent =
+      (quote['customer_rate_amount'] as num?) ??
       (read('base_amount') + read('service_fee'));
   final venue = rent - foodTotal;
   final money = CurrencyFormatter.format;
   return [
     MapEntry(
-        'Venue Rent: ${money(days > 0 ? venue / days : venue)} × $days $dayWord =',
-        money(venue)),
+      'Venue Rent: ${money(days > 0 ? venue / days : venue)} × $days $dayWord =',
+      money(venue),
+    ),
     if (foodTotal > 0)
       MapEntry(
-          'Food Charges: ${money(plate)} × $guests Guests × $days $dayWord =',
-          money(foodTotal)),
+        'Food Charges: ${money(plate)} × $guests Guests × $days $dayWord =',
+        money(foodTotal),
+      ),
   ];
 }
 
@@ -219,64 +230,71 @@ int defaultEventGuests(int capacity) =>
     capacity >= 100 || capacity < 1 ? 100 : capacity;
 
 Widget _heading(String text) => Padding(
-      padding: const EdgeInsets.only(bottom: 10, top: 6),
-      child: Text(text,
-          style: GoogleFonts.inter(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.charcoal)),
-    );
+  padding: const EdgeInsets.only(bottom: 10, top: 6),
+  child: Text(
+    text,
+    style: GoogleFonts.inter(
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
+      color: AppTheme.charcoal,
+    ),
+  ),
+);
 
 Widget _option({
   required bool selected,
   required String title,
   String? trailing,
   required VoidCallback onTap,
-}) =>
-    Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        onTap: onTap,
+}) => Padding(
+  padding: const EdgeInsets.only(bottom: 8),
+  child: InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(12),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: selected
+            ? AppTheme.primary.withValues(alpha: 0.05)
+            : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppTheme.primary.withValues(alpha: 0.05)
-                : Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-                color: selected ? AppTheme.primary : AppTheme.border,
-                width: 1.5),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                  selected
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
-                  size: 20,
-                  color:
-                      selected ? AppTheme.primary : AppTheme.charcoalMuted),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(title,
-                    style: GoogleFonts.inter(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.charcoal)),
-              ),
-              if (trailing != null)
-                Text(trailing,
-                    style: GoogleFonts.inter(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.charcoal)),
-            ],
-          ),
+        border: Border.all(
+          color: selected ? AppTheme.primary : AppTheme.border,
+          width: 1.5,
         ),
       ),
-    );
+      child: Row(
+        children: [
+          Icon(
+            selected ? Icons.radio_button_checked : Icons.radio_button_off,
+            size: 20,
+            color: selected ? AppTheme.primary : AppTheme.charcoalMuted,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              title,
+              style: GoogleFonts.inter(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.charcoal,
+              ),
+            ),
+          ),
+          if (trailing != null)
+            Text(
+              trailing,
+              style: GoogleFonts.inter(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.charcoal,
+              ),
+            ),
+        ],
+      ),
+    ),
+  ),
+);
 
 /// "Food Preference" and "Select Timing Slot".
 class EventChoices extends StatelessWidget {
@@ -373,12 +391,13 @@ class EventGuestPicker extends StatefulWidget {
   final int? max;
   final String? overMessage;
 
-  const EventGuestPicker(
-      {super.key,
-      required this.value,
-      required this.onChanged,
-      this.max,
-      this.overMessage});
+  const EventGuestPicker({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.max,
+    this.overMessage,
+  });
 
   @override
   State<EventGuestPicker> createState() => _EventGuestPickerState();
@@ -387,7 +406,8 @@ class EventGuestPicker extends StatefulWidget {
 class _EventGuestPickerState extends State<EventGuestPicker> {
   late bool _other = !eventGuestOptions.containsKey(widget.value);
   late final _count = TextEditingController(
-      text: _other && widget.value > 0 ? '${widget.value}' : '');
+    text: _other && widget.value > 0 ? '${widget.value}' : '',
+  );
 
   @override
   void dispose() {
@@ -396,10 +416,10 @@ class _EventGuestPickerState extends State<EventGuestPicker> {
   }
 
   Widget _chip(String label, bool selected, VoidCallback onTap) => ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onTap(),
-      );
+    label: Text(label),
+    selected: selected,
+    onSelected: (_) => onTap(),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -410,7 +430,12 @@ class _EventGuestPickerState extends State<EventGuestPicker> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final o in eventGuestOptions.entries)
+            for (final o in eventGuestOptions.entries.where(
+              (o) =>
+                  widget.max == null ||
+                  o.key == 100 ||
+                  o.key - 100 < widget.max!,
+            ))
               _chip(o.value, !_other && widget.value == o.key, () {
                 setState(() => _other = false);
                 widget.onChanged(o.key);
@@ -429,8 +454,9 @@ class _EventGuestPickerState extends State<EventGuestPicker> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(
-                  labelText: 'Enter Guest Count',
-                  border: OutlineInputBorder()),
+                labelText: 'Enter Guest Count',
+                border: OutlineInputBorder(),
+              ),
               onChanged: (v) => widget.onChanged(int.tryParse(v) ?? 0),
             ),
           ),
@@ -444,10 +470,14 @@ class _EventGuestPickerState extends State<EventGuestPicker> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                      widget.overMessage ??
-                          'Guest count cannot exceed the maximum capacity of ${widget.max} guests',
-                      style: GoogleFonts.inter(
-                          fontSize: 12.5, height: 1.4, color: Colors.red)),
+                    widget.overMessage ??
+                        'Guest count cannot exceed the maximum capacity of ${widget.max} guests',
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: Colors.red,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -522,8 +552,10 @@ class _QuotationSheetState extends State<QuotationSheet> {
     final days = stayUnits(p, widget.from, widget.to);
     return [
       MapEntry('Venue Details', '${p.title}, ${p.city}, ${p.state}'),
-      MapEntry('Guest Details',
-          '${widget.guestName.isEmpty ? 'Valued Guest' : widget.guestName}, ${widget.guestEmail.isEmpty ? 'N/A' : widget.guestEmail}'),
+      MapEntry(
+        'Guest Details',
+        '${widget.guestName.isEmpty ? 'Valued Guest' : widget.guestName}, ${widget.guestEmail.isEmpty ? 'N/A' : widget.guestEmail}',
+      ),
       MapEntry('Duration', '$days Day${days > 1 ? 's' : ''}'),
       MapEntry('Dates', '${_date(widget.from)} to ${_date(widget.to)}'),
       MapEntry('Selected Slot', eventSlots(p)[widget.slot] ?? widget.slot),
@@ -531,35 +563,40 @@ class _QuotationSheetState extends State<QuotationSheet> {
   }
 
   String get _text => [
-        'X-SPACE360 - Booking Quotation',
-        'Quotation No: $_number',
-        'Date: ${_date(DateTime.now())}',
-        '',
-        for (final r in _details) '${r.key}: ${r.value}',
-        '',
-        for (final r in _rows) '${r.key}: ${r.value}',
-      ].join('\n');
+    'X-SPACE360 - Booking Quotation',
+    'Quotation No: $_number',
+    'Date: ${_date(DateTime.now())}',
+    '',
+    for (final r in _details) '${r.key}: ${r.value}',
+    '',
+    for (final r in _rows) '${r.key}: ${r.value}',
+  ].join('\n');
 
   Widget _line(String label, String value, {bool strong = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-                child: Text(label,
-                    style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight:
-                            strong ? FontWeight.w600 : FontWeight.w500))),
-            const SizedBox(width: 12),
-            Flexible(
-                child: Text(value,
-                    textAlign: TextAlign.right,
-                    style: GoogleFonts.inter(
-                        fontSize: 13, fontWeight: FontWeight.w700))),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: strong ? FontWeight.w600 : FontWeight.w500,
+            ),
+          ),
         ),
-      );
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -570,12 +607,20 @@ class _QuotationSheetState extends State<QuotationSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Booking Quotation',
-                style: GoogleFonts.playfairDisplay(
-                    fontSize: 20, fontWeight: FontWeight.w600)),
-            Text('Quotation No: $_number',
-                style: GoogleFonts.inter(
-                    fontSize: 12, color: AppTheme.charcoalMuted)),
+            Text(
+              'Booking Quotation',
+              style: GoogleFonts.playfairDisplay(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              'Quotation No: $_number',
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                color: AppTheme.charcoalMuted,
+              ),
+            ),
             const SizedBox(height: 10),
             for (final r in _details) _line(r.key, r.value),
             const Divider(height: 24),
@@ -596,7 +641,8 @@ class _QuotationSheetState extends State<QuotationSheet> {
             ElevatedButton(
               onPressed: () => Navigator.pop(context, _mode),
               child: Text(
-                  'Confirm & Pay (${_mode == 'advance' ? '${percentLabel(advancePercent(widget.property))}% Advance' : 'Full'})'),
+                'Confirm & Pay (${_mode == 'advance' ? '${percentLabel(advancePercent(widget.property))}% Advance' : 'Full'})',
+              ),
             ),
           ],
         ),

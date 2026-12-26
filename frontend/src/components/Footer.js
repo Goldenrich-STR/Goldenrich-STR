@@ -1,3 +1,4 @@
+import { PLAY_STORE_URL, APP_STORE_URL } from '../lib/appLinks';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, Facebook, Instagram, Linkedin, MapPin, Mail, Phone } from 'lucide-react';
@@ -234,8 +235,9 @@ export default function Footer({ cmsContent }) {
               </p>
               <div className="flex flex-row flex-wrap items-center gap-3">
                 <a
-                  href="#download-android"
-                  onClick={(e) => { e.preventDefault(); alert('X-Space360 Android App is launching soon on Google Play Store!'); }}
+                  href={PLAY_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-block transition hover:opacity-90"
                 >
                   <img
@@ -246,8 +248,9 @@ export default function Footer({ cmsContent }) {
                 </a>
 
                 <a
-                  href="#download-ios"
-                  onClick={(e) => { e.preventDefault(); alert('X-Space360 iOS App is launching soon on Apple App Store!'); }}
+                  href={APP_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-block transition hover:opacity-90"
                 >
                   <img

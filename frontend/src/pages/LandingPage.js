@@ -22,6 +22,7 @@ import { organizationSchema, websiteSchema } from '../lib/seoSchemas';
 import LegalDocument from '../components/LegalDocument';
 import ScrollReveal from '../components/ui/ScrollReveal';
 import DateRangePicker from '../components/ui/DateRangePicker';
+import { storeUrlForDevice } from '../lib/appLinks';
 import DownloadAppButton from '../components/ui/DownloadAppButton';
 import AppPromoSection from '../components/ui/AppPromoSection';
 import { formatContentWithBullets, markdownComponents } from '../lib/formatContent';
@@ -203,7 +204,7 @@ function MoreThanStaySlider() {
             <div className="mt-3 grid grid-cols-4 gap-x-4 gap-y-4">
               {MORE_THAN_STAY_FEATURES.map(({ label, position }) => (
                 <div key={label} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
-                  <span className="h-14 w-14 bg-[length:400%_200%] bg-no-repeat" style={{ backgroundImage: "url('/assets/experiences/xspace-feature-icons-source.png')", backgroundPosition: position }} />
+                  <span className="h-14 w-14 bg-[length:400%_200%] bg-no-repeat" style={{ backgroundImage: "url('/assets/experiences/xspace-feature-icons-source.webp')", backgroundPosition: position }} />
                   <span className="font-apple text-[10px] font-medium leading-tight text-white/95">{label}</span>
                 </div>
               ))}
@@ -343,6 +344,19 @@ const cardPriceUnit = (item) => {
   return 'day';
 };
 
+// Only real values: a missing bedroom/bathroom count is left out instead of defaulting to "1 Room / 1 Bath".
+const cardFacts = (item) => {
+  const count = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+  const isRes = !item.category || item.category === 'residential';
+  const rooms = count(item.bedrooms);
+  const baths = count(item.bathrooms);
+  const facts = [`Upto ${item.max_guests || item.guests || 4} ${item.category === 'commercial' ? 'Staff' : 'Guests'}`];
+  if (rooms) facts.push(plural(rooms, isRes ? 'Bedroom' : item.category === 'commercial' ? 'Cabin' : 'Green room'));
+  if (baths) facts.push(plural(baths, isRes ? 'Bathroom' : 'Washroom'));
+  return facts;
+};
+
 export const ShowcaseCard = ({ item, navigate, wishlist, handleWishlistToggle, badgeLabel }) => {
   const price = Math.round(Number(
     item.display_price_per_night ??
@@ -393,11 +407,12 @@ export const ShowcaseCard = ({ item, navigate, wishlist, handleWishlistToggle, b
           <span className="truncate">{item.city || 'Maharashtra'}{item.state ? `, ${item.state}` : ''}</span>
         </p>
         <p className="mt-2.5 truncate text-[12px] text-slate-700 sm:text-[13px]">
-          Upto {item.max_guests || item.guests || 4} Guests
-          <span className="mx-1.5 text-slate-800">✦</span>
-          {item.bedrooms || item.rooms || 1} Rooms
-          <span className="mx-1.5 text-slate-800">✦</span>
-          {item.bathrooms || item.baths || 1} Baths
+          {cardFacts(item).map((fact, i) => (
+            <React.Fragment key={fact}>
+              {i > 0 && <span className="mx-1.5 text-slate-800">✦</span>}
+              {fact}
+            </React.Fragment>
+          ))}
         </p>
         <div className="flex-1" />
         <div className="mt-3.5 border-t border-slate-100 pt-3.5">
@@ -1912,22 +1927,22 @@ const DESTINATION_SPOT_CATALOG = [
 ];
 
 const DESTINATION_ICON_IMAGE_MAP = {
-  'Nashik': '/images/destinations/nashik.png',
-  'Sula Vineyards': '/images/destinations/sula-vineyards.png',
-  'Gangapur Dam': '/images/destinations/gangapur-dam.png',
-  'Anjaneri': '/images/destinations/anjaneri.png',
-  'Trimbakeshwar': '/images/destinations/trimbakeshwar.png',
-  'Igatpuri': '/images/destinations/igatpuri.png',
-  'Harihar Fort': '/images/destinations/harihar-fort.png',
-  'Bhandardara': '/images/destinations/bhandardara.png',
-  'Lonavala': '/images/destinations/lonavala.png',
-  'Karjat': '/images/destinations/karjat.png',
-  'Mahabaleshwar': '/images/destinations/mahabaleshwar.png',
-  'Goa': '/images/destinations/goa.png',
-  'Alibaug': '/images/destinations/alibaug.png',
-  'Kokan': '/images/destinations/kokan.png',
-  'Pune': '/images/destinations/pune.png',
-  'Mumbai': '/images/destinations/mumbai.png',
+  'Nashik': '/images/destinations/nashik.webp',
+  'Sula Vineyards': '/images/destinations/sula-vineyards.webp',
+  'Gangapur Dam': '/images/destinations/gangapur-dam.webp',
+  'Anjaneri': '/images/destinations/anjaneri.webp',
+  'Trimbakeshwar': '/images/destinations/trimbakeshwar.webp',
+  'Igatpuri': '/images/destinations/igatpuri.webp',
+  'Harihar Fort': '/images/destinations/harihar-fort.webp',
+  'Bhandardara': '/images/destinations/bhandardara.webp',
+  'Lonavala': '/images/destinations/lonavala.webp',
+  'Karjat': '/images/destinations/karjat.webp',
+  'Mahabaleshwar': '/images/destinations/mahabaleshwar.webp',
+  'Goa': '/images/destinations/goa.webp',
+  'Alibaug': '/images/destinations/alibaug.webp',
+  'Kokan': '/images/destinations/kokan.webp',
+  'Pune': '/images/destinations/pune.webp',
+  'Mumbai': '/images/destinations/mumbai.webp',
 };
 
 const CURATED_DESTINATION_ROWS = [
@@ -2645,7 +2660,7 @@ const CollectionsSection = ({
             <div className="-ml-2 overflow-hidden">
             <div
               id="slider-getaway"
-              className="flex snap-x gap-5 overflow-x-auto pb-5 pl-2 scroll-pl-2 scroll-smooth no-scrollbar"
+              className="flex snap-x gap-5 overflow-x-auto pb-5 pl-2 pr-4 scroll-pl-2 scroll-pr-4 scroll-smooth no-scrollbar"
             >
               {filteredAvailable.map((item, index) => {
                 const price = Math.round(Number(
@@ -2705,11 +2720,12 @@ const CollectionsSection = ({
                           <span>{item.city || 'Maharashtra'}{item.state ? `, ${item.state}` : ''}</span>
                         </p>
                         <p className="mt-2 text-[11px] text-slate-600">
-                          Upto {item.max_guests || item.guests || 4} Guests
-                          <span className="mx-2 text-slate-300">✦</span>
-                          {item.bedrooms || item.rooms || 1} Rooms
-                          <span className="mx-2 text-slate-300">✦</span>
-                          {item.bathrooms || item.baths || 1} Baths
+                          {cardFacts(item).map((fact, i) => (
+                            <React.Fragment key={fact}>
+                              {i > 0 && <span className="mx-2 text-slate-300">✦</span>}
+                              {fact}
+                            </React.Fragment>
+                          ))}
                         </p>
                         <div className="flex-1" />
                         <div className="mt-3 border-t border-slate-100 pt-3">
@@ -2719,7 +2735,7 @@ const CollectionsSection = ({
                               <p className="text-[20px] font-bold tracking-tight text-charcoal">
                                 ₹{price.toLocaleString('en-IN')}
                               </p>
-                              <p className="mt-1 text-[11px] text-slate-500">Per night + taxes</p>
+                              <p className="mt-1 text-[11px] text-slate-500">Per {cardPriceUnit(item).charAt(0).toUpperCase() + cardPriceUnit(item).slice(1)} + Taxes</p>
                             </div>
                             <span className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-charcoal transition-transform duration-300 group-hover:translate-x-1">
                               <ArrowRight className="h-4 w-4" />
@@ -2801,7 +2817,7 @@ const CollectionsSection = ({
                 <button onClick={() => scrollSlider('right', 'slider-explore-spaces')} className="grid h-11 w-11 place-items-center rounded-full border border-gray-200 text-gray-500 transition hover:bg-gray-50 hover:text-charcoal" aria-label="Next spaces"><ChevronRight className="h-4 w-4" /></button>
               </div>
             </div>
-            <div id="slider-explore-spaces" className="-ml-2 flex snap-x gap-6 overflow-x-auto pb-4 pl-2 scroll-pl-2 scroll-smooth no-scrollbar">
+            <div id="slider-explore-spaces" className="-ml-2 flex snap-x gap-6 overflow-x-auto pb-4 pl-2 pr-4 scroll-pl-2 scroll-pr-4 scroll-smooth no-scrollbar">
               {filteredCollections.map((item, index) => (
                 <ShowcaseCard key={item.property_id || index} item={item} navigate={navigate} wishlist={wishlist} handleWishlistToggle={handleWishlistToggle} />
               ))}
@@ -3098,7 +3114,7 @@ const LandingPage = () => {
     // Nothing here comes from the admin panel or the offer.
     if (isXmas) {
       return [{
-        src: '/assets/hero/christmas-fireside.jpg',
+        src: '/assets/hero/christmas-fireside.webp',
         mobilePosition: 'center center',
         duration: 14000,
         title: 'Christmas Stays for the Whole Family',
@@ -3767,7 +3783,7 @@ const LandingPage = () => {
         
         {/* Slider */}
         <div className="w-full max-w-[1216px] mx-auto relative px-4 md:px-8">
-          <div id={sectionId} className="flex overflow-x-auto pb-4 gap-6 no-scrollbar snap-x scroll-smooth">
+          <div id={sectionId} className="flex overflow-x-auto pb-4 pr-4 gap-6 no-scrollbar snap-x scroll-pr-4 scroll-smooth">
             {false && displayItems.map((item, index) => (
               <Link 
                 key={item.property_id || index} 
@@ -4159,7 +4175,7 @@ const LandingPage = () => {
               </div>
 
               <a
-                href="https://play.google.com/store/apps/details?id=com.xspace360.app&pcampaignid=web_share"
+                href={storeUrlForDevice()}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setIsMobileMenuOpen(false)}
@@ -5083,7 +5099,7 @@ const LandingPage = () => {
                             <span
                               className="h-14 w-14 bg-[length:400%_200%] bg-no-repeat"
                               style={{
-                                backgroundImage: "url('/assets/experiences/xspace-feature-icons-source.png')",
+                                backgroundImage: "url('/assets/experiences/xspace-feature-icons-source.webp')",
                                 backgroundPosition: position,
                               }}
                             />
@@ -5209,7 +5225,7 @@ const LandingPage = () => {
                       </div>
                       <button type="button" onClick={() => navigate('/guest/browse?signature=true')} className="hidden text-sm font-semibold text-charcoal transition hover:text-terracotta md:block">View all →</button>
                     </div>
-                    <div id="signature-properties-scroll" className="-ml-2 flex snap-x gap-6 overflow-x-auto pb-4 pl-2 scroll-pl-2 scroll-smooth no-scrollbar">
+                    <div id="signature-properties-scroll" className="-ml-2 flex snap-x gap-6 overflow-x-auto pb-4 pl-2 pr-4 scroll-pl-2 scroll-pr-4 scroll-smooth no-scrollbar">
                       {signatureProperties.slice(0, 10).map((item, index) => (
                         <ShowcaseCard
                           key={item.property_id || index}

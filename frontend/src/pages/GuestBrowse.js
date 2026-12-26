@@ -1431,7 +1431,10 @@ const GuestBrowse = () => {
           <h1 className="font-sans text-[22px] md:text-[28px] font-bold tracking-[-0.025em] text-[#1E1E1E]">
              {routePreset?.h1 || (
                isSignatureCollection ? 'Premium Villas on X-Space360' :
-               location.pathname === '/guest/browse' ? `${totalProperties} Spaces Available` :
+               location.pathname === '/guest/browse' ? (
+                 // fixed text (no count, no loading state) so the main heading is the same before and after the page loads
+                 { residential: 'Browse Stays', commercial: 'Browse Workspaces', event_venue: 'Browse Event Venues' }[filters.category] || 'Browse Spaces'
+               ) :
                loading ? t('searching') : (
                  <>
                    {activeSearchDestination ? (

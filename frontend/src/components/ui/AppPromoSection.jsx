@@ -1,7 +1,7 @@
 import React from 'react';
 import { Bell, Check, MapPin, Menu, Search, Star, Zap } from 'lucide-react';
 
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.xspace360.app&pcampaignid=web_share';
+import { PLAY_STORE_URL, APP_STORE_URL } from '../../lib/appLinks';
 
 const benefits = [
   'Discover newly listed stays, workspaces and venues as soon as they go live',
@@ -18,17 +18,13 @@ function StoreBadges() {
           className="h-[34px] sm:h-[38px] w-auto rounded-[5px] transition-opacity hover:opacity-85"
         />
       </a>
-      <button
-        type="button"
-        onClick={() => window.alert('X-Space360 iOS App is launching soon on Apple App Store!')}
-        aria-label="X-Space360 Apple App Store launch information"
-      >
+      <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" aria-label="Download X-Space360 on the App Store">
         <img
           src="https://static.99acres.com/universalapp/img/ios.png"
           alt="Download on the App Store"
           className="h-[34px] sm:h-[38px] w-auto rounded-[5px] transition-opacity hover:opacity-85"
         />
-      </button>
+      </a>
     </div>
   );
 }
