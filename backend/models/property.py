@@ -1,8 +1,9 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List
 from datetime import datetime, date, timezone
 from enum import Enum
 from uuid import uuid4
+from utils.location import clean_name, english_address
 
 class PropertyType(str, Enum):
     APARTMENT = "apartment"
@@ -180,7 +181,21 @@ class Property(BaseModel):
     submitted_at: Optional[datetime] = None
     approved_at: Optional[datetime] = None
 
-class PropertyCreate(BaseModel):
+class _EnglishLocation(BaseModel):
+    """Listings are stored with English place names, whatever script they were typed in."""
+
+    @field_validator("city", "state", check_fields=False)
+    @classmethod
+    def _english_names(cls, value):
+        return clean_name(value) if value else value
+
+    @field_validator("address", check_fields=False)
+    @classmethod
+    def _english_address(cls, value):
+        return english_address(value)
+
+
+class PropertyCreate(_EnglishLocation):
     title: str
     description: str
     property_type: PropertyType
@@ -231,7 +246,7 @@ class PropertyCreate(BaseModel):
     packages: Optional[list] = None
     subscription_id: Optional[str] = None
 
-class PropertyUpdate(BaseModel):
+class PropertyUpdate(_EnglishLocation):
     title: Optional[str] = None
     description: Optional[str] = None
     property_type: Optional[PropertyType] = None

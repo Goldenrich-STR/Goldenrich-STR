@@ -10,7 +10,7 @@ import DateRangePicker from '../components/ui/DateRangePicker';
 import { MobileSearchSheet, MobileFiltersSheet } from '../components/MobileSearch';
 import DownloadAppButton from '../components/ui/DownloadAppButton';
 import CustomSelect from '../components/ui/CustomSelect';
-import { formatCategoryLabel, formatPropertyTypeLabel, formatAmenityLabel, getAmenityIcon, formatAddress } from '../lib/displayLabels';
+import { formatCategoryLabel, formatPropertyTypeLabel, formatAmenityLabel, getAmenityIcon, shortLocation } from '../lib/displayLabels';
 import { getPropertySlug, getPropertyUrl as buildPropertyUrl } from '../lib/propertySlug';
 import { getSeoRoutePreset, getSeoUrlForFilters } from '../lib/seoRoutes';
 import { SeriesRibbon, CardBadges, RatingCorner, BestRatedTag } from '../components/PropertyBadges';
@@ -1710,7 +1710,7 @@ const GuestBrowse = () => {
                             />
                             <h4 className="font-bold tracking-tight text-charcoal leading-tight mb-1">{p.title}</h4>
                             <div className="flex items-center text-charcoal-muted text-[10px] font-bold uppercase tracking-widest mb-3">
-                               <MapPin className="w-3 h-3 mr-1" /> {p.city}
+                               <MapPin className="w-3 h-3 mr-1" /> {shortLocation(p)}
                             </div>
                             <div className="flex items-center justify-between pt-2 border-t border-sand-100">
                               <div>
@@ -1867,8 +1867,8 @@ const PropertyCard = ({ property, compact, onHover, onClick, propertyUrl, style,
         </div>
         <div className="flex items-center text-charcoal-muted mb-2 min-w-0">
           <MapPin className="w-3.5 h-3.5 mr-1.5 text-sage shrink-0" />
-          <span className="text-xs font-semibold truncate" title={formatAddress(property.address, property.city, property.state)}>
-            {formatAddress(property.address, property.city, property.state)}
+          <span className="text-xs font-semibold truncate" title={shortLocation(property)}>
+            {shortLocation(property)}
           </span>
         </div>
 

@@ -261,4 +261,8 @@ export const formatAddress = (addressOrProp, city = '', state = '', pinCode = ''
   return cleanSegment(formatted);
 };
 
-
+// Short area for cards and pre-booking views: "Lonavala, Pune" or "Nashik, Maharashtra".
+export const shortLocation = (property = {}) => {
+  const { locality, city, state } = property;
+  return (locality ? [locality, city] : [city, state]).filter(Boolean).join(', ');
+};

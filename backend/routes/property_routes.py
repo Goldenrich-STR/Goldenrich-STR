@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from models.property import Property, PropertyCreate, PropertyUpdate, PropertyStatus, PropertyCategory
 from models.subscription import SubscriptionStatus
 from services.subscription_listing_policy import listing_submission_fields
+from utils.location import clean_name, english_address, present_location
 from models.user import UserRole
 from models.notification import NotificationChannel, NotificationType
 from middleware.auth_middleware import get_current_user, require_role
@@ -906,6 +907,7 @@ async def search_properties(
         properties = raw_properties[skip: skip + limit]
         price_config = await get_booking_payment_config(db)
         for prop in properties:
+            present_location(prop, unlocked=False)
             _sanitize_property_media(prop)
             if prop.get("base_price") not in (None, ""):
                 prop["price_per_night"] = prop["base_price"]
@@ -1004,6 +1006,12 @@ async def search_properties(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to search properties",
         )
+
+@router.get("/english-location")
+async def english_location(city: str = "", state: str = "", address: str = ""):
+    """English spelling for location text that arrived in Marathi."""
+    return {"city": clean_name(city), "state": clean_name(state), "address": english_address(address)}
+
 
 @router.get("/public-stats")
 async def public_property_stats(db: AsyncIOMotorDatabase = Depends(get_db)):
@@ -1266,6 +1274,10 @@ async def get_property(
                 value = property_dict.get(coord)
                 if isinstance(value, (int, float)):
                     property_dict[coord] = round(float(value), 2)
+
+        present_location(property_dict, unlocked=bool(has_confirmed_booking))
+        # The same URL returns more to a signed-in booker, so caches must key on the token.
+        response.headers["Vary"] = "Authorization"
 
         # Set cache-control header for property details (30 minutes); never cache a personalised response
         response.headers["Cache-Control"] = (

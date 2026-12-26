@@ -980,6 +980,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
       'https://nominatim.openstreetmap.org/reverse',
       queryParameters: {
         'format': 'jsonv2',
+        'accept-language': 'en',
         'lat': _latitude,
         'lon': _longitude,
       },
@@ -1157,6 +1158,7 @@ class _HostListPropertyScreenState extends State<HostListPropertyScreen> {
           'https://nominatim.openstreetmap.org/reverse',
           queryParameters: {
             'format': 'json',
+            'accept-language': 'en',
             'lat': parsedLat,
             'lon': parsedLng,
             'zoom': 18,

@@ -5,6 +5,7 @@ import { bookingAPI, reviewAPI, aiCallAPI } from '../services/api';
 import { downloadCustomerBookingInvoice } from '../utils/bookingInvoice';
 import ReviewModal from '../components/ReviewModal';
 import LegalLinks from '../components/LegalLinks';
+import { formatAddress } from '../lib/displayLabels';
 import {
   Building2,
   CalendarDays,
@@ -383,6 +384,20 @@ const GuestBookings = () => {
                             >
                               {property.title || 'Property'}
                             </h3>
+                            {['confirmed', 'completed'].includes(statusKey) && property.address && (
+                              <p className="mt-1 text-sm text-charcoal-muted" data-testid={`booking-address-${b.booking_id}`}>
+                                {formatAddress(property.address, property.city, property.state, property.pin_code)}
+                                {' '}
+                                <a
+                                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formatAddress(property.address, property.city, property.state, property.pin_code))}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-semibold text-terracotta underline"
+                                >
+                                  Get directions
+                                </a>
+                              </p>
+                            )}
                             {(b.unit_name || b.unit_id) && (
                               <p className="mt-1 text-sm font-medium text-charcoal-muted">Booked unit: {b.unit_name || b.unit_id}</p>
                             )}

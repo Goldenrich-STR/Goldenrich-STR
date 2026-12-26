@@ -276,6 +276,9 @@ export const propertyAPI = {
   searchProperties: (params) =>
     apiClient.get('/api/properties/search', { params }),
   
+  fetchEnglishLocation: (params) =>
+    apiClient.get('/properties/english-location', { params }),
+
   getProperty: (propertyId) =>
     apiClient.get(`/properties/${propertyId}`),
 

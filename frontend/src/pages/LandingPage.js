@@ -13,7 +13,8 @@ import ShareDropdown from '../components/ShareDropdown';
 import ChatbotWidget from '../components/ChatbotWidget';
 import LanguageSelector from '../components/LanguageSelector';
 import { MobileSearchPill, MobileSearchSheet } from '../components/MobileSearch';
-import { formatCategoryLabel, formatPropertyTypeLabel, formatAddress } from '../lib/displayLabels';
+import { formatCategoryLabel, formatPropertyTypeLabel, shortLocation } from '../lib/displayLabels';
+import { buildExploreTabs, weekendPlaces, isInPlace, orderByListings } from '../lib/exploreMenu';
 import { getPropertySlug, getPropertyUrl } from '../lib/propertySlug';
 import { RatingPill, RatingCorner, TypeRibbon, SeriesRibbon, CardBadges, BestRatedTag } from '../components/PropertyBadges';
 import { getSeoUrlForFilters } from '../lib/seoRoutes';
@@ -326,7 +327,7 @@ const RecentlyVisitedCard = ({ item, index, navigate, wishlist, handleWishlistTo
             <span className="flex shrink-0 items-center pt-0.5 text-sm font-semibold text-charcoal"><Star className="mr-1 h-4 w-4 fill-current text-[#eab308]" />{Number(item.rating).toFixed(1)}</span>
           )}
         </div>
-        <p className="mt-1.5 flex items-center gap-1 text-[12px] text-charcoal-muted"><MapPin className="h-3.5 w-3.5 shrink-0" />{item.city || 'Maharashtra'}{item.state ? `, ${item.state}` : ''}</p>
+        <p className="mt-1.5 flex items-center gap-1 text-[12px] text-charcoal-muted"><MapPin className="h-3.5 w-3.5 shrink-0" />{shortLocation(item) || 'Maharashtra'}</p>
         <p className="mt-3 text-[15px] font-semibold text-charcoal">{item.has_units && <span className="mr-1 text-[11px] font-normal text-charcoal-muted">Starting from</span>}₹{Math.round(Number(item.display_price_per_night ?? item.customer_price_per_night ?? item.price_per_night ?? item.price ?? 0)).toLocaleString('en-IN')}<span className="ml-1 text-[11px] font-normal text-charcoal-muted">/ {cardPriceUnit(item)}</span></p>
       </div>
     </article>
@@ -404,7 +405,7 @@ export const ShowcaseCard = ({ item, navigate, wishlist, handleWishlistToggle, b
         <h3 className="line-clamp-1 font-sans text-[17px] font-semibold leading-tight text-charcoal">{item.title}</h3>
         <p className="mt-2.5 flex items-center gap-1.5 text-[13px] font-medium text-slate-600">
           <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-700" />
-          <span className="truncate">{item.city || 'Maharashtra'}{item.state ? `, ${item.state}` : ''}</span>
+          <span className="truncate">{shortLocation(item) || 'Maharashtra'}</span>
         </p>
         <p className="mt-2.5 truncate text-[12px] text-slate-700 sm:text-[13px]">
           {cardFacts(item).map((fact, i) => (
@@ -1815,74 +1816,6 @@ const EXPLORE_MENU_TABS = [
 // Tabs and links are built from the live listings, so a new city or property type shows up on its own and a
 // type nobody has listed yet never appears. The hub cities below are searched by area (their villas are often
 // saved under a nearby city), everything else is grouped by the listing's own city.
-const EXPLORE_HUB_CITIES = ['Trimbakeshwar', 'Igatpuri', 'Bhandardara'];
-const EXPLORE_TYPE_LABELS = {
-  villa: 'Villas', bungalow: 'Bungalows', apartment: 'Apartments', studio: 'Studios',
-  independent_house: 'Private Houses', farmhouse: 'Farmhouses', homestay: 'Homestays',
-  private_office: 'Private Offices', co_working: 'Co-working Spaces', meeting_room: 'Meeting Rooms',
-  conference_room: 'Conference Rooms', banquet_hall: 'Banquet Halls', hotel_ballroom: 'Hotel Ballrooms',
-  wedding_venue: 'Wedding Venues',
-};
-const exploreTypeLabel = (type, category) => {
-  if (EXPLORE_TYPE_LABELS[type]) return EXPLORE_TYPE_LABELS[type];
-  if (type) return String(type).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-  return ({ residential: 'Stays', commercial: 'Workspaces', event_venue: 'Event Venues' })[category] || 'Spaces';
-};
-
-const buildExploreCityTab = (city, listings) => {
-  if (!listings.length) return null;
-  const groups = new Map();
-  listings.forEach((item) => {
-    const category = item.category || '';
-    const type = item.property_type || item.type || '';
-    const key = `${category}|${type}`;
-    const current = groups.get(key) || { category, type, count: 0 };
-    current.count += 1;
-    groups.set(key, current);
-  });
-  const items = [...groups.values()]
-    .sort((a, b) => b.count - a.count)
-    .map((g) => createExploreItem(`${exploreTypeLabel(g.type, g.category)} in ${city}`, {
-      category: g.category, property_type: g.type, city,
-    }));
-  items.unshift(createExploreItem(`All stays in ${city}`, { city }));
-  // Spread the links evenly over 1 to 5 columns, so a small city doesn't look empty.
-  const total = items.length;
-  const columnCount = total <= 4 ? 1 : total <= 8 ? 2 : total <= 15 ? 3 : Math.min(5, Math.ceil(total / 5));
-  const perColumn = Math.ceil(total / columnCount);
-  const columns = [];
-  for (let i = 0; i < total; i += perColumn) columns.push(items.slice(i, i + perColumn));
-  return {
-    key: `city-${city.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-    label: `${city} Stays`,
-    count: listings.length,
-    columns: columns.slice(0, 5),
-  };
-};
-
-const buildDynamicExploreTabs = (allListings, hubListings) => {
-  const byCity = new Map();
-  (allListings || []).forEach((item) => {
-    const city = String(item.city || '').trim();
-    if (!city) return;
-    const key = city.toLowerCase();
-    if (!byCity.has(key)) byCity.set(key, { city, items: [] });
-    byCity.get(key).items.push(item);
-  });
-  const hubKeys = new Set(EXPLORE_HUB_CITIES.map((c) => c.toLowerCase()));
-  const hubTabs = EXPLORE_HUB_CITIES
-    .map((city) => buildExploreCityTab(city, (hubListings && hubListings[city]) || []))
-    .filter(Boolean);
-  const cityTabs = [...byCity.entries()]
-    .filter(([key]) => !hubKeys.has(key))
-    .sort((a, b) => b[1].items.length - a[1].items.length)
-    .map(([, value]) => buildExploreCityTab(value.city, value.items))
-    .filter(Boolean);
-  const [first, ...rest] = cityTabs;
-  const places = EXPLORE_MENU_TABS.find((tab) => tab.key === 'places');
-  return [first, ...hubTabs, ...rest].filter(Boolean).slice(0, 9).concat(places ? [places] : []);
-};
-
 const DESTINATION_SPOT_CATALOG = [
   { name: 'Pune', hub: 'Pune', latitude: 18.5204, longitude: 73.8567, type: 'city' },
   { name: 'Shaniwar Wada', hub: 'Pune', latitude: 18.5195, longitude: 73.8553, type: 'historical' },
@@ -1943,19 +1876,61 @@ const DESTINATION_ICON_IMAGE_MAP = {
   'Kokan': '/images/destinations/kokan.webp',
   'Pune': '/images/destinations/pune.webp',
   'Mumbai': '/images/destinations/mumbai.webp',
+  'Talegaon': '/images/destinations/talegaon.webp',
+  'Latifwadi': '/images/destinations/latifwadi.webp',
+  'Chhatrapati Sambhajinagar': '/images/destinations/sambhajinagar.webp',
+  'Satara': '/images/destinations/satara.webp',
+  'Raigad': '/images/destinations/raigad.webp',
+  'Panchgani': '/images/destinations/panchgani.webp',
+  'Thane': '/images/destinations/thane.webp',
+  'Kamshet': '/images/destinations/kamshet.webp',
+  'Ratnagiri': '/images/destinations/ratnagiri.webp',
+  'Dapoli': '/images/destinations/dapoli.webp',
+  'Kolhapur': '/images/destinations/kolhapur.webp',
+  'Khandala': '/images/destinations/khandala.webp',
+  'Matheran': '/images/destinations/matheran.webp',
+  'Pawna Lake': '/images/destinations/pawna-lake.webp',
+  'Lavasa': '/images/destinations/lavasa.webp',
+  'Shirdi': '/images/destinations/shirdi.webp',
+  'Kashid': '/images/destinations/kashid.webp',
 };
 
-const CURATED_DESTINATION_ROWS = [
-  [
-    { name: 'Nashik', type: 'tourist' },
-    { name: 'Sula Vineyards', type: 'tourist' },
-    { name: 'Trimbakeshwar', type: 'spiritual' },
-    { name: 'Gangapur Dam', type: 'tourist' },
-    { name: 'Igatpuri', type: 'tourist' },
-    { name: 'Anjaneri', type: 'tourist' },
-    { name: 'Harihar Fort', type: 'historical' },
-    { name: 'Bhandardara', type: 'tourist' },
-  ],
+// "Pick a Destination". Places with listings are shown first; the rest follow in this order.
+// `query` is what listings actually say when that differs from the label.
+const CURATED_DESTINATIONS = [
+  { name: 'Nashik', type: 'tourist' },
+  { name: 'Sula Vineyards', type: 'tourist' },
+  { name: 'Trimbakeshwar', type: 'spiritual' },
+  { name: 'Gangapur Dam', query: 'Gangapur', type: 'tourist' },
+  { name: 'Igatpuri', type: 'tourist' },
+  { name: 'Anjaneri', type: 'tourist' },
+  { name: 'Harihar Fort', type: 'historical' },
+  { name: 'Bhandardara', type: 'tourist' },
+  { name: 'Pune' },
+  { name: 'Lonavala' },
+  { name: 'Talegaon' },
+  { name: 'Latifwadi' },
+  { name: 'Chhatrapati Sambhajinagar', query: 'Aurangabad' },
+  { name: 'Satara' },
+  { name: 'Raigad', query: 'Raig' },
+  { name: 'Panchgani' },
+  { name: 'Mahabaleshwar' },
+  { name: 'Alibaug' },
+  { name: 'Karjat' },
+  { name: 'Khandala' },
+  { name: 'Matheran' },
+  { name: 'Pawna Lake', query: 'Pawna' },
+  { name: 'Lavasa' },
+  { name: 'Kamshet' },
+  { name: 'Mumbai' },
+  { name: 'Thane' },
+  { name: 'Shirdi' },
+  { name: 'Kashid' },
+  { name: 'Ratnagiri' },
+  { name: 'Dapoli' },
+  { name: 'Kolhapur' },
+  { name: 'Kokan' },
+  { name: 'Goa' },
 ];
 
 const NEARBY_LOCATION_CENTERS = [
@@ -2505,14 +2480,12 @@ const CollectionsSection = ({
   ];
 
   const cityTabs = React.useMemo(() => {
-    const preferred = ['Nashik', 'Pune', 'Goa', 'Alibaug'];
-    const present = preferred.filter((city) => collectionProperties.some((item) => String(item.city || '').trim().toLowerCase() === city.toLowerCase()));
-    return ['All', ...present, 'Discover All'];
+    return ['All', ...weekendPlaces(collectionProperties), 'Discover All'];
   }, [collectionProperties]);
 
   const filteredAvailable = React.useMemo(() => {
     if (activeCity === 'All') return collectionProperties.slice(0, 10);
-    return collectionProperties.filter((item) => String(item.city || '').trim().toLowerCase() === activeCity.toLowerCase()).slice(0, 10);
+    return collectionProperties.filter((item) => isInPlace(item, activeCity)).slice(0, 10);
   }, [activeCity, collectionProperties]);
 
   const filteredCollections = React.useMemo(
@@ -2717,7 +2690,7 @@ const CollectionsSection = ({
                         </h3>
                         <p className="mt-2 flex items-center gap-1 text-[12px] font-medium text-slate-600">
                           <MapPin className="h-3.5 w-3.5 text-slate-500" />
-                          <span>{item.city || 'Maharashtra'}{item.state ? `, ${item.state}` : ''}</span>
+                          <span>{shortLocation(item) || 'Maharashtra'}</span>
                         </p>
                         <p className="mt-2 text-[11px] text-slate-600">
                           {cardFacts(item).map((fact, i) => (
@@ -2912,11 +2885,11 @@ const LandingPage = () => {
   };
 
   const nearbyDestinations = React.useMemo(() => {
-    return CURATED_DESTINATION_ROWS.flat();
+    return CURATED_DESTINATIONS;
   }, []);
 
   const openDestinationProperties = (destination) => {
-    const destinationName = typeof destination === 'string' ? destination : destination.name;
+    const destinationName = typeof destination === 'string' ? destination : destination.query || destination.name;
     const category = isExplicitCategorySelected && searchCategory && searchCategory !== 'all' ? searchCategory : '';
     const cleanUrl = getSeoUrlForFilters({
       city: destinationName,
@@ -2974,29 +2947,25 @@ const LandingPage = () => {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [activeExploreTab, setActiveExploreTab] = useState(EXPLORE_MENU_TABS[0]?.key || 'nashik');
   const [exploreData, setExploreData] = useState(null);
-  const [exploreMoreOpen, setExploreMoreOpen] = useState(false);
+  const [activeExploreState, setActiveExploreState] = useState('');
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      try {
-        const [allRes, ...hubRes] = await Promise.all([
-          propertyAPI.searchProperties({ limit: 1000 }),
-          ...EXPLORE_HUB_CITIES.map((city) => propertyAPI.searchProperties({ city, limit: 200 })),
-        ]);
-        const hubListings = {};
-        EXPLORE_HUB_CITIES.forEach((city, index) => { hubListings[city] = hubRes[index]?.data?.properties || []; });
-        if (!cancelled) setExploreData({ all: allRes?.data?.properties || [], hubs: hubListings });
-      } catch (error) {
+    propertyAPI.searchProperties({ limit: 1000 })
+      .then((res) => { if (!cancelled) setExploreData(res?.data?.properties || []); })
+      .catch(() => {
         // Keep the built-in menu when the live data can't be loaded.
-      }
-    })();
+      });
     return () => { cancelled = true; };
   }, []);
   const exploreTabs = useMemo(() => {
-    if (!exploreData || !exploreData.all.length) return EXPLORE_MENU_TABS;
-    const tabs = buildDynamicExploreTabs(exploreData.all, exploreData.hubs);
-    return tabs.length > 1 ? tabs : EXPLORE_MENU_TABS;
+    const tabs = buildExploreTabs(exploreData);
+    if (!tabs.length) return EXPLORE_MENU_TABS;
+    return tabs.concat(EXPLORE_MENU_TABS.filter((tab) => tab.key === 'places'));
   }, [exploreData]);
+  const sortedDestinations = useMemo(
+    () => orderByListings(CURATED_DESTINATIONS, exploreData),
+    [exploreData],
+  );
   const [isMobileExploreOpen, setIsMobileExploreOpen] = useState(false);
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
 
@@ -3010,7 +2979,11 @@ const LandingPage = () => {
   };
 
   const activeExploreMenu = exploreTabs.find((tab) => tab.key === activeExploreTab) || exploreTabs[0];
-  const activeMobileExploreMenu = activeExploreMenu;
+  const activeStateGroup = activeExploreMenu?.states?.find((group) => group.state === activeExploreState)
+    || activeExploreMenu?.states?.[0];
+  const mobileExploreItems = activeExploreMenu?.states
+    ? activeExploreMenu.states.flatMap((group) => group.items)
+    : activeExploreMenu?.columns?.flat() || [];
 
   const handleExploreNavigate = (params) => {
     if (params && params.path) {
@@ -3829,8 +3802,8 @@ const LandingPage = () => {
                     )}
                   </div>
                   
-                  <p className="text-gray-550 text-xs font-medium mb-1 truncate" title={`${formatPropertyTypeLabel(item.type || item.property_type)} in ${formatAddress(item.address, item.city)}`}>
-                    {formatPropertyTypeLabel(item.type || item.property_type) || 'Property'} in {formatAddress(item.address, item.city)}
+                  <p className="text-gray-550 text-xs font-medium mb-1 truncate" title={`${formatPropertyTypeLabel(item.type || item.property_type)} in ${shortLocation(item)}`}>
+                    {formatPropertyTypeLabel(item.type || item.property_type) || 'Property'} in {shortLocation(item)}
                   </p>
                   
                   <div className="mt-auto flex items-baseline">
@@ -3942,58 +3915,60 @@ const LandingPage = () => {
                   onMouseLeave={closeExploreMenuWithDelay}
                 >
                   {(() => {
-                    // One neat row: the first few cities, then "More" for the rest, then Places & Attractions.
-                    const MAX_INLINE_TABS = 6;
-                    const placesTab = exploreTabs.find((tab) => tab.key === 'places');
-                    const cityTabs = exploreTabs.filter((tab) => tab.key !== 'places');
-                    const inlineTabs = cityTabs.slice(0, MAX_INLINE_TABS);
-                    const moreTabs = cityTabs.slice(MAX_INLINE_TABS);
-                    const activeInMore = moreTabs.some((tab) => tab.key === activeExploreMenu?.key);
-                    const tabClass = (isActive) => `relative whitespace-nowrap pb-3 text-[15px] font-medium transition-colors duration-200 ${isActive ? 'text-terracotta font-semibold' : 'text-gray-500 hover:text-terracotta'}`;
-                    const renderTab = (tab) => (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        onMouseEnter={() => setActiveExploreTab(tab.key)}
-                        onClick={() => { openExploreMenu(); setActiveExploreTab(tab.key); }}
-                        className={tabClass(activeExploreMenu?.key === tab.key)}
-                      >
-                        {tab.label}
-                        {activeExploreMenu?.key === tab.key && <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-terracotta" />}
-                      </button>
-                    );
+                    const renderTab = (tab) => {
+                      const isActive = activeExploreMenu?.key === tab.key;
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onMouseEnter={() => setActiveExploreTab(tab.key)}
+                          onClick={() => { openExploreMenu(); setActiveExploreTab(tab.key); }}
+                          className={`shrink-0 whitespace-nowrap border-b-2 pb-3 text-[15px] transition-colors ${isActive ? 'border-terracotta font-semibold text-charcoal' : 'border-transparent font-medium text-gray-500 hover:text-terracotta'}`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    };
+                    // Tabs scroll sideways on narrow screens; Places stays at the end.
                     return (
-                      <div className="border-b border-gray-200 px-3">
-                        <div className="flex items-center justify-between gap-6">
-                          {inlineTabs.map(renderTab)}
-                          {moreTabs.length > 0 && (
-                            <button type="button" onClick={() => setExploreMoreOpen((open) => !open)} className={`${tabClass(activeInMore || exploreMoreOpen)} inline-flex items-center gap-1`}>
-                              More
-                              <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${exploreMoreOpen || activeInMore ? 'rotate-180' : ''}`} />
-                              {activeInMore && <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-terracotta" />}
-                            </button>
-                          )}
-                          {placesTab && renderTab(placesTab)}
+                      <div className="flex gap-8 border-b border-gray-200 px-3">
+                        <div className="no-scrollbar flex min-w-0 flex-1 gap-8 overflow-x-auto">
+                          {exploreTabs.filter((tab) => tab.key !== 'places').map(renderTab)}
                         </div>
-                        {moreTabs.length > 0 && (exploreMoreOpen || activeInMore) && (
-                          <div className="flex flex-wrap gap-2 pb-4 pt-1">
-                            {moreTabs.map((tab) => (
-                              <button
-                                key={tab.key}
-                                type="button"
-                                onMouseEnter={() => setActiveExploreTab(tab.key)}
-                                onClick={() => { openExploreMenu(); setActiveExploreTab(tab.key); }}
-                                className={`rounded-full border px-4 py-1.5 text-[13px] font-medium transition-colors ${activeExploreMenu?.key === tab.key ? 'border-terracotta bg-terracotta/10 text-terracotta' : 'border-gray-200 text-gray-600 hover:border-terracotta hover:text-terracotta'}`}
-                              >
-                                {tab.label.replace(/ Stays$/, '')}
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                        {exploreTabs.filter((tab) => tab.key === 'places').map(renderTab)}
                       </div>
                     );
                   })()}
 
+                  {activeExploreMenu?.states ? (
+                    <div className="flex pt-4">
+                      <div className="max-h-[320px] w-[220px] shrink-0 overflow-y-auto border-r border-gray-100 pr-3">
+                        {activeExploreMenu.states.map((group) => (
+                          <button
+                            key={group.state}
+                            type="button"
+                            onMouseEnter={() => setActiveExploreState(group.state)}
+                            onClick={() => setActiveExploreState(group.state)}
+                            className={`block w-full rounded-lg px-3 py-2 text-left text-[15px] transition-colors ${activeStateGroup?.state === group.state ? 'bg-gray-50 font-semibold text-charcoal' : 'text-gray-500 hover:text-terracotta'}`}
+                          >
+                            {activeExploreMenu.label} in {group.state}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="grid max-h-[320px] flex-1 auto-rows-min grid-cols-3 gap-x-6 gap-y-3 overflow-y-auto pl-6 pt-2 xl:grid-cols-4">
+                        {activeStateGroup?.items.map((item) => (
+                          <button
+                            key={item.label}
+                            type="button"
+                            onClick={() => handleExploreNavigate(item.params)}
+                            className="text-left text-[14px] text-gray-500 transition-colors duration-200 hover:text-terracotta"
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
                   <div className="grid gap-0 pt-5" style={{ gridTemplateColumns: `repeat(${Math.max(3, activeExploreMenu?.columns?.length || 3)}, minmax(0, 1fr))` }}>
                     {activeExploreMenu?.columns?.map((column, columnIndex) => (
                       <div
@@ -4015,6 +3990,7 @@ const LandingPage = () => {
                       </div>
                     ))}
                   </div>
+                  )}
                 </div>
               )}
             </div>
@@ -4142,9 +4118,9 @@ const LandingPage = () => {
                       ))}
                     </div>
                     <div className="max-h-[300px] space-y-3 overflow-y-auto pr-1">
-                      {activeMobileExploreMenu?.columns?.flat().map((item) => (
+                      {mobileExploreItems.map((item) => (
                         <button
-                          key={`${activeMobileExploreMenu.key}-${item.label}`}
+                          key={`${activeExploreMenu.key}-${item.label}`}
                           type="button"
                           onClick={() => { setIsMobileMenuOpen(false); setIsMobileExploreOpen(false); handleExploreNavigate(item.params); }}
                           className="block w-full text-left text-[15px] text-charcoal transition hover:text-terracotta"
@@ -4637,24 +4613,29 @@ const LandingPage = () => {
                 </span>
               </div>
               <div className="hidden md:flex items-center gap-3 text-charcoal">
-                <ChevronLeft className="w-5 h-5" />
-                <ChevronRight className="w-5 h-5" />
+                {[['Previous destinations', ChevronLeft, -600], ['More destinations', ChevronRight, 600]].map(([label, Icon, distance]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-label={label}
+                    onClick={() => document.getElementById('destination-row')?.scrollBy({ left: distance, behavior: 'smooth' })}
+                    className="p-1 hover:text-terracotta"
+                  >
+                    <Icon className="w-5 h-5" />
+                  </button>
+                ))}
               </div>
             </div>
 
-            <div className="space-y-6 md:space-y-8">
-              {CURATED_DESTINATION_ROWS.map((row, rowIndex) => (
-                <div
-                  key={`destination-row-${rowIndex}`}
-                  className="flex overflow-x-auto gap-5 pb-2 no-scrollbar md:grid md:grid-cols-4 lg:grid-cols-8 md:gap-x-5 md:gap-y-6 md:overflow-visible md:pb-0"
-                >
-                  {row.map((destination) => {
+            <div>
+                <div id="destination-row" className="flex overflow-x-auto gap-5 pb-2 no-scrollbar">
+                  {sortedDestinations.map((destination) => {
                     const label = destination.name;
                     return (
                       <button
                         key={label}
                         onClick={() => openDestinationProperties(destination)}
-                        className="group flex flex-col items-center gap-2 cursor-pointer min-w-[112px] md:min-w-0 shrink-0"
+                        className="group flex flex-col items-center gap-2 cursor-pointer min-w-[112px] md:min-w-[132px] shrink-0"
                       >
                         <div className="flex h-[104px] md:h-[124px] items-center justify-center transition-transform duration-300 group-hover:-translate-y-1">
                           <DestinationLineIcon label={label} destinationType={destination.type || 'tourist'} />
@@ -4666,7 +4647,6 @@ const LandingPage = () => {
                     );
                   })}
                 </div>
-              ))}
             </div>
 
           </div>

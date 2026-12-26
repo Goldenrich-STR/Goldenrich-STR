@@ -2351,7 +2351,11 @@ const PropertyDetail = () => {
                 ].filter(Boolean);
                 return parts.length ? <p className="mt-2 text-[16px] font-medium text-charcoal" data-testid="property-summary-line">{parts.join(' · ')}</p> : null;
               })()}
-              <p className="mt-2 text-[14px] text-gray-500">{formatAddress(property.address, property.city, property.state)}</p>
+              <p className="mt-2 text-[14px] text-gray-500">
+                {property.location_unlocked
+                  ? formatAddress(property.address, property.city, property.state, property.pin_code)
+                  : [property.locality, property.city, property.state].filter(Boolean).join(', ')}
+              </p>
               {property.review_count > 0 && (
                 <button type="button" onClick={() => { const el = document.getElementById('pd-reviews'); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 140, behavior: 'smooth' }); }} className="mt-1 text-[14px] font-medium text-[#2563eb] !transform-none">
                   {property.rating > 0 ? `${Number(property.rating).toFixed(1)} · ` : ''}{property.review_count} {property.review_count === 1 ? 'Review' : 'Reviews'}

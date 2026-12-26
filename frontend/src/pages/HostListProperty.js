@@ -63,6 +63,9 @@ import HostSupportWidget from '../components/HostSupportWidget';
 import HostWorkspaceShell from '../components/HostWorkspaceShell';
 import { realNearbyPlaces } from '../lib/nearbyPlaces';
 
+// Any letter outside the Latin script, e.g. Devanagari.
+const NON_ENGLISH = /[^\u0000-\u024F]/;
+
 const SUBSCRIPTION_UPI = {
   id: 'goldenrich123@idfcbank',
   name: 'GOLDEN RICH FINANCIAL REAL ESTATE SOLUTIONS PVT LTD',
@@ -803,6 +806,22 @@ const HostListProperty = () => {
     }
   };
 
+  // Marathi from the map service is looked up in our Maharashtra list, then the English-only pincode directory.
+  const englishLocation = async (city, state, address, pin) => {
+    let result = { city, state, address };
+    if (!NON_ENGLISH.test(`${city}${state}${address}`)) return result;
+    try {
+      ({ data: result } = await propertyAPI.fetchEnglishLocation(result));
+      if (NON_ENGLISH.test(`${result.city}${result.state}`)) {
+        const { data } = await propertyAPI.fetchPincodeDetails(String(pin || '').replace(/\s/g, ''));
+        result = { ...result, city: data.city || '', state: data.state || '' };
+      }
+    } catch (err) {
+      console.error('English place name lookup failed', err);
+    }
+    return result;
+  };
+
   const handleLocalitySelect = (locality) => {
     update({ address: locality });
   };
@@ -1312,7 +1331,7 @@ const HostListProperty = () => {
       let newPin = form.pin_code;
       
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&addressdetails=1&zoom=18`);
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?accept-language=en&lat=${lat}&lon=${lng}&format=json&addressdetails=1&zoom=18`);
         const data = await res.json();
         if (data && data.address) {
           const addr = data.address;
@@ -1334,6 +1353,7 @@ const HostListProperty = () => {
         console.error("Reverse geocoding failed", err);
       }
 
+      ({ city: newCity, state: newState, address: newAddress } = await englishLocation(newCity, newState, newAddress, newPin));
       update({ latitude: lat, longitude: lng, address: newAddress, city: newCity, state: newState, pin_code: newPin });
       await fetchNearbyPlaces(lat, lng);
     }
@@ -1373,7 +1393,7 @@ const HostListProperty = () => {
         let newPin = form.pin_code;
         
         try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
+          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?accept-language=en&lat=${lat}&lon=${lng}&format=json`);
           const data = await res.json();
           if (data) {
             if (data.address) {
@@ -1396,6 +1416,7 @@ const HostListProperty = () => {
           console.error("Reverse geocoding failed", err);
         }
         
+        ({ city: newCity, state: newState, address: newAddress } = await englishLocation(newCity, newState, newAddress, newPin));
         update({
           latitude: String(lat),
           longitude: String(lng),
@@ -1504,6 +1525,7 @@ const HostListProperty = () => {
       if (!form.address) return 'Address is required';
       if (!form.city) return 'City is required';
       if (!form.state) return 'State is required';
+      if (NON_ENGLISH.test(`${form.city}${form.state}`)) return 'Please type City and State in English';
       if (!form.pin_code || !/^\d{6}$/.test(form.pin_code)) return 'Pin code must be 6 digits';
     }
     if (k === 'pricing') {
